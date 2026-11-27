@@ -103,9 +103,3 @@ export const ESTACION_COLORES = {
   blocked: { bg: "#FEF2F2", text: "#DC2626", border: "#FECACA", label: "Bloqueada" },
   pending: { bg: "#F8FAFC", text: "#94A3B8", border: "#E2E8F0", label: "Pendiente" },
 };
-// Lo que falta cobrar: total menos adelanto cobrado, más adicionales sin cobrar
-export function saldoDeCobro(c) {
-  const adics = (c.adicionales || []).filter(a => !a.cobrado).reduce((s, a) => s + (Number(a.monto) || 0), 0);
-  if (c.total_cobrado) return adics;
-  return Math.max(0, (Number(c.monto_total) || 0) - (c.adelanto_cobrado ? Number(c.adelanto_monto) || 0 : 0)) + adics;
-}

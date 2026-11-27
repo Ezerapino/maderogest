@@ -576,7 +576,7 @@ export function ModalInformeIA({ proyecto, onClose }) {
         <div style={{ padding:"18px 24px", borderBottom:"1px solid #F1F5F9", display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, position:"sticky", top:0, background:"#fff", borderRadius:"14px 14px 0 0", zIndex:1 }}>
           <div>
             <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:17, fontWeight:700, color:"#1A2B4A", margin:0 }}><Icono n="ia" /> Informe de obra — {proyecto.nombre}</h2>
-            <div style={{ fontSize:12, color:"#64748B", marginTop:3 }}>Hecho por Claude con todo lo cargado en las pestañas{resultado?.generado ? ` · ${resultado.generado}` : ""}{resultado && !resultado.incluyeCobros ? " · sin datos de cobros (tu usuario no los ve)" : ""}</div>
+            <div style={{ fontSize:12, color:"#64748B", marginTop:3 }}>Hecho por Claude con todo lo cargado en las pestañas{resultado?.generado ? ` · ${resultado.generado}` : ""}</div>
           </div>
           <button onClick={onClose} style={{ background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, width:34, height:34, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", color:"#64748B", fontSize:16, flexShrink:0 }}><Icono n="cerrar" /></button>
         </div>

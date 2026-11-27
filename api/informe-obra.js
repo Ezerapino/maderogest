@@ -1,6 +1,6 @@
 // Informe general de una obra hecho con Claude, a partir de todo lo cargado en MaderoGest:
 // entregas, obra aceptada, avance de producción (estaciones), avance de obra, materiales,
-// agregados y (solo admin/finanzas) cobros y adicionales.
+// y agregados.
 //   POST /api/informe-obra  { proyectoId, accion: "generar" }             -> { informe, html }
 //   POST /api/informe-obra  { proyectoId, accion: "enviar", informe, para? } -> manda el mail
 import Anthropic from "@anthropic-ai/sdk";
@@ -22,10 +22,9 @@ const SCHEMA = {
     demoras: LISTA,
     faltantes: LISTA,
     adicionales: LISTA,
-    cobros: TEXTO,
     proximos_pasos: LISTA,
   },
-  required: ["estado_titulo", "semaforo", "resumen", "fechas_clave", "entregas", "produccion", "demoras", "faltantes", "adicionales", "cobros", "proximos_pasos"],
+  required: ["estado_titulo", "semaforo", "resumen", "fechas_clave", "entregas", "produccion", "demoras", "faltantes", "adicionales", "proximos_pasos"],
   additionalProperties: false,
 };
 
@@ -38,36 +37,34 @@ Cómo está organizado el sistema:
 - "produccion": avance en el taller por estaciones (Programa, Corte, Enchapado, Agujereado, Armado y embalado, Listo para entregar), con estado (pending, active, done, blocked), fechas, horas, minutos (duration_min), operario y notas; "aclaraciones" son contratiempos o dudas registradas; "historial" son los cambios.
 - "avance_obra": instalación en el lugar, con registro por día (operarios y detalle) e informe final (pendientes a resolver).
 - "materiales": cada ítem con estado: stock (en stock), pendiente (falta pedir), pedido (falta recibir), parcial (llegó incompleto), recibido.
-- "agregados": ítems sumados a una entrega después de cargada. "cobros.adicionales": trabajos adicionales cobrables.
+- "agregados": ítems sumados a una entrega después de cargada.
 
 Reglas:
 - Usá solo los datos que te paso. No inventes fechas, nombres, cantidades ni montos. Si algo no está cargado, decilo ("Sin datos cargados").
 - "hoy" es la fecha actual: calculá días que faltan o de atraso respecto de hoy.
 - Demoras y contratiempos: entregas vencidas sin marcar como entregadas, estaciones bloqueadas o que tardaron mucho, aclaraciones, notas, retrasos entre fechas planificadas y reales.
 - Faltantes: materiales sin pedir, sin recibir o incompletos (nombralos), pendientes del informe final y cualquier faltante mencionado en notas.
-- Adicionales: agregados de las entregas y adicionales de cobros (con monto y si está cobrado, cuando haya).
+- Adicionales: agregados de las entregas.
 - "produccion": una fila por estación con datos útiles (si no hay producción cargada, dejá la lista vacía). "tiempo": duración legible (ej. "2 h 30 min" o "3 días"), o "".
 - "semaforo": verde = en tiempo y sin faltantes; amarillo = riesgo (entrega cercana con faltantes, estaciones atrasadas); rojo = vencida o bloqueada; gris = sin datos suficientes o todo entregado y cerrado.
-- "cobros": resumen del estado de cobro; si no te paso cobros, escribí "".
 - Fechas en formato dd/mm/aaaa. Español rioplatense, claro y concreto, sin relleno.`;
 
 function hoyArgentina() { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date()); }
 const recortar = (s, n = 800) => (s && s.length > n ? s.slice(0, n) + "…" : s);
 const sinVacios = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== "" && !(Array.isArray(v) && !v.length)));
 
-export async function datosDeLaObra(db, proyectoId, verCobros) {
+export async function datosDeLaObra(db, proyectoId) {
   const { data: proyecto } = await db.from("proyectos").select("*").eq("id", proyectoId).maybeSingle();
   if (!proyecto) throw httpError(404, "No se encontró la obra.");
   const { data: entregas } = await db.from("obras").select("*").eq("proyecto_id", proyectoId).eq("archivada", false).order("fecha", { ascending: true });
   const ids = (entregas || []).map(e => e.id);
   const enIds = q => (ids.length ? q.in("obra_id", ids) : q.eq("obra_id", "__ninguna__"));
-  const [aceptadas, produccion, avanceObra, materiales, agregados, cobros] = await Promise.all([
+  const [aceptadas, produccion, avanceObra, materiales, agregados] = await Promise.all([
     db.from("obras_aceptadas").select("nombre, cliente, direccion, fecha_aceptacion, fecha_entrega_aprox, descripcion").eq("proyecto_id", proyectoId),
     enIds(db.from("avance_obras").select("obra_id, start_date, due_date, description, stations, clarifications, history")),
     enIds(db.from("obras_avance").select("id, obra_id, fecha_entrega, finalizada")),
     enIds(db.from("materiales").select("obra_id, items, notas")),
     enIds(db.from("agregados").select("obra_id, articulo, cantidad, unidad, fecha")),
-    verCobros ? enIds(db.from("cobros").select("obra_id, monto_total, adelanto_cobrado, adelanto_monto, total_cobrado, total_fecha, plazo_pago, adicionales, notas")) : Promise.resolve({ data: null }),
   ]);
   const avIds = (avanceObra.data || []).map(a => a.id);
   const [dias, informes] = avIds.length ? await Promise.all([
@@ -100,7 +97,6 @@ export async function datosDeLaObra(db, proyectoId, verCobros) {
       items: (m.items || []).map(i => sinVacios({ material: i.nombre, cantidad: [i.cantidad, i.unidad].filter(Boolean).join(" "), estado: i.estado || "pendiente", recibido: i.cantidad_recibida, proveedor: i.proveedor })),
     })),
     agregados: (agregados.data || []).map(a => sinVacios({ entrega: nombreEntrega(a.obra_id), articulo: a.articulo, cantidad: [a.cantidad, a.unidad].filter(Boolean).join(" "), fecha: a.fecha?.slice(0, 10) })),
-    ...(verCobros ? { cobros: (cobros.data || []).map(c => sinVacios({ entrega: nombreEntrega(c.obra_id), monto_total: c.monto_total, adelanto_cobrado: c.adelanto_cobrado, adelanto_monto: c.adelanto_monto, total_cobrado: c.total_cobrado, fecha_cobro_total: c.total_fecha, plazo_pago: c.plazo_pago, adicionales: c.adicionales, notas: c.notas })) } : {}),
     proyecto,
   };
 }
@@ -128,7 +124,6 @@ export function htmlInforme(nombreObra, inf, generado) {
     ${h3("Demoras y contratiempos")}${lista(inf.demoras, "No se registran demoras.")}
     ${h3("Faltantes")}${lista(inf.faltantes, "No se registran faltantes.")}
     ${h3("Adicionales")}${lista(inf.adicionales, "No se registran adicionales.")}
-    ${inf.cobros ? `${h3("Cobros")}<p style="font-size:14px;line-height:1.6;margin:0">${txt(inf.cobros)}</p>` : ""}
     ${h3("Próximos pasos")}${lista(inf.proximos_pasos, "Sin próximos pasos sugeridos.")}
     <p style="font-size:11px;color:#94A3B8;margin-top:20px">Informe de ${esc(nombreObra)} generado con IA (Claude) a partir de los datos cargados en MaderoGest${generado ? ` el ${esc(generado)}` : ""}. Revisalo antes de tomar decisiones.</p>`;
 }
@@ -138,14 +133,13 @@ function textoPlano(nombreObra, inf) {
   return [`Informe de obra: ${nombreObra}`, `${inf.estado_titulo || ""}`, "", inf.resumen || "",
     ...l("Fechas clave", inf.fechas_clave), ...l("Entregas", inf.entregas), ...l("Producción", inf.produccion),
     ...l("Demoras y contratiempos", inf.demoras), ...l("Faltantes", inf.faltantes), ...l("Adicionales", inf.adicionales),
-    ...(inf.cobros ? ["\nCobros:", inf.cobros] : []), ...l("Próximos pasos", inf.proximos_pasos)].join("\n");
+    ...l("Próximos pasos", inf.proximos_pasos)].join("\n");
 }
 
 export default async function handler(req, res) {
   try {
     if (req.method !== "POST") { res.setHeader("Allow", "POST"); return res.status(405).json({ error: "Método no permitido" }); }
     const caller = await getCaller(req, ["admin", "operario", "finanzas"]);
-    const verCobros = ["admin", "finanzas"].includes(caller.rol);
     const { proyectoId, accion, informe, para, generado } = await readJson(req);
     if (!proyectoId) throw httpError(400, "Falta la obra.");
     const db = adminClient();
@@ -164,7 +158,7 @@ export default async function handler(req, res) {
     }
 
     if (!process.env.ANTHROPIC_API_KEY) throw httpError(500, "Falta configurar ANTHROPIC_API_KEY en Vercel.");
-    const { proyecto, ...datos } = await datosDeLaObra(db, proyectoId, verCobros);
+    const { proyecto, ...datos } = await datosDeLaObra(db, proyectoId);
 
     const client = new Anthropic();
     const stream = client.beta.messages.stream({
@@ -185,7 +179,7 @@ export default async function handler(req, res) {
     try { resultado = JSON.parse(texto); } catch { throw httpError(502, "La respuesta de Claude no tuvo el formato esperado. Probá de nuevo."); }
 
     const generadoEn = new Date().toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-    res.status(200).json({ informe: resultado, html: htmlInforme(proyecto.nombre, resultado, generadoEn), generado: generadoEn, incluyeCobros: verCobros });
+    res.status(200).json({ informe: resultado, html: htmlInforme(proyecto.nombre, resultado, generadoEn), generado: generadoEn });
   } catch (e) {
     if (e instanceof Anthropic.APIError) {
       console.error("Anthropic API error", e.status, e.message);

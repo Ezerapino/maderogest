@@ -34,14 +34,6 @@ export async function apiFetch(path, options = {}) {
 // due_date (date), description (text), stations (jsonb), history (jsonb),
 // clarifications (jsonb), created_at (timestamptz, default now())
 
-// You need to create the table "cobros" in your Supabase with:
-// id (uuid, default gen_random_uuid()), obra_id (text not null), obra_nombre (text),
-// obra_lugar (text), monto_total (numeric default 0), adelanto_cobrado (boolean default false),
-// adelanto_monto (numeric default 0), adelanto_porcentaje (numeric default 0),
-// total_cobrado (boolean default false), total_fecha (date), plazo_pago (text),
-// adicionales (jsonb default '[]'::jsonb), notas (text),
-// created_at (timestamptz default now()), updated_at (timestamptz default now())
-
 // La base devuelve los errores como JSON ({"message": ...}); se muestra el mensaje, y uno claro si venció la sesión
 function mensajeDeError(texto, status) {
   if (status === 401) return "Tu sesión venció. Recargá la página para volver a ingresar.";
@@ -122,10 +114,8 @@ export function vinculoEntregas(entregas = []) {
   };
 }
 
-// Registros que acompañan a cada entrega nueva en Cobros, Materiales y Avance de Producción
+// Registros que acompañan a cada entrega nueva en Materiales y Avance de Producción
 export async function crearRegistrosEntrega(e) {
-  try { await insertCobro({ obra_id: e.id, obra_nombre: e.nombre, obra_lugar: e.lugar, monto_total: 0, adelanto_cobrado: false, adelanto_monto: 0, adelanto_porcentaje: 0, total_cobrado: false, total_fecha: null, plazo_pago: "", adicionales: [] }); }
-  catch (err) { console.error("Error creando el cobro de la entrega:", err); }
   try { await insertMaterial({ obra_id: e.id, obra_nombre: e.nombre, obra_lugar: e.lugar, items: [], notas: "" }); }
   catch (err) { console.error("Error creando la lista de materiales de la entrega:", err); }
   try { await insertAixaObra({ obra_id: e.id, name: e.nombre, client: e.lugar, start_date: null, due_date: e.fecha || null, description: e.notas || "", stations: mkStations(), history: [], clarifications: [] }); }
@@ -136,7 +126,6 @@ export async function crearRegistrosEntrega(e) {
 export async function sincronizarEntrega(e) {
   const patch = (tabla, datos) => sbFetch(`${tabla}?obra_id=eq.${e.id}`, { method: "PATCH", body: JSON.stringify(datos) });
   const r = await Promise.allSettled([
-    patch("cobros", { obra_nombre: e.nombre, obra_lugar: e.lugar }),
     patch("materiales", { obra_nombre: e.nombre, obra_lugar: e.lugar }),
     patch("avance_obras", { name: e.nombre, client: e.lugar, due_date: e.fecha || null }),
     patch("obras_avance", { nombre: e.nombre, direccion: e.lugar, fecha_entrega: e.fecha || null }),
@@ -238,10 +227,6 @@ export async function insertAgregado(agregado) {
   return sbFetch("agregados", { method: "POST", headers: { "Prefer": "return=representation" }, body: JSON.stringify(agregado) });
 }
 
-// ─── COBROS API ───────────────────────────────────────────────────────────────
-export async function getCobros() { return sbFetch("cobros?select=*&order=created_at.desc"); }
-export async function insertCobro(cobro) { return sbFetch("cobros", { method: "POST", body: JSON.stringify(cobro) }); }
-export async function deleteCobro(id) { return sbFetch(`cobros?id=eq.${id}`, { method: "DELETE" }); }
 
 // ─── MATERIALES API ───────────────────────────────────────────────────────────
 // You need to create the table "materiales" in your Supabase with:

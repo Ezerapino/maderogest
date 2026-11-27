@@ -219,7 +219,7 @@ export function EntregasModule({ sesion, obras, proyectos, recargarObras, riesgo
             <Icono n="lista" /> Tablero del taller
           </button>
           {isAdmin && (
-            <button onClick={() => setVerNombres(true)} title="Ver dónde una misma obra quedó escrita distinto (Obras Aceptadas, Cobros, Materiales, Producción) y corregirlo"
+            <button onClick={() => setVerNombres(true)} title="Ver dónde una misma obra quedó escrita distinto (Obras Aceptadas, Materiales, Producción) y corregirlo"
               style={{ padding:"6px 12px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#475569", fontSize:12, fontWeight:600, cursor:"pointer" }}>
               <Icono n="editar" /> Revisar nombres
             </button>
@@ -531,11 +531,11 @@ function ArchivoObras({ obras, proyectos, sesion, onClose, onCambio }) {
   });
   const restaurarEntrega = e => hacer(e.id, () => patchEntregas(`id=eq.${e.id}`, { archivada: false, archivada_en: null }));
   async function eliminarObra({ p, entregas }) {
-    if (!await confirmar(`¿Eliminar DEFINITIVAMENTE la obra "${p.nombre}"?\n\nSe borran sus ${entregas.length} entrega(s) y todo lo vinculado en las otras pestañas: cobros, materiales, avance de producción, avance de obra (con fotos e informes) y obras aceptadas.\n\nNo se puede deshacer.`, { boton: "Eliminar definitivamente" })) return;
+    if (!await confirmar(`¿Eliminar DEFINITIVAMENTE la obra "${p.nombre}"?\n\nSe borran sus ${entregas.length} entrega(s) y todo lo vinculado en las otras pestañas: materiales, avance de producción, avance de obra (con fotos e informes) y obras aceptadas.\n\nNo se puede deshacer.`, { boton: "Eliminar definitivamente" })) return;
     hacer(p.id, () => eliminarObraDefinitiva(p.id, entregas.map(e => e.id)));
   }
   async function eliminarEntrega(e) {
-    if (!await confirmar(`¿Eliminar DEFINITIVAMENTE la entrega "${e.nombre}"?\n\nSe borra también su cobro, sus materiales, su avance de producción y su avance de obra (con fotos e informes).\n\nNo se puede deshacer.`, { boton: "Eliminar definitivamente" })) return;
+    if (!await confirmar(`¿Eliminar DEFINITIVAMENTE la entrega "${e.nombre}"?\n\nSe borran también sus materiales, su avance de producción y su avance de obra (con fotos e informes).\n\nNo se puede deshacer.`, { boton: "Eliminar definitivamente" })) return;
     hacer(e.id, () => eliminarEntregaDefinitiva(e.id));
   }
 

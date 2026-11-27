@@ -2,11 +2,11 @@
 import { useState, useEffect } from "react";
 import { ListaRemito, ModalSimple } from "../components/comunes.jsx";
 import { avisar, confirmar } from "../lib/avisos.js";
-import { insertAixaObra, insertCobro, insertDiaAvance, insertMaterial, modificarFila, sbFetch, updateDiaAvance } from "../lib/datos.js";
-import { formatDate, pesos, uid } from "../lib/formato.js";
+import { insertAixaObra, insertDiaAvance, insertMaterial, modificarFila, sbFetch, updateDiaAvance } from "../lib/datos.js";
+import { formatDate, uid } from "../lib/formato.js";
 import { ESTADOS_MAT, MATERIAL_ESTADOS, UNIDADES, detalleFaltante, resumenMateriales } from "../lib/materiales.js";
 import { generarPDF, ofrecerInformeCierre } from "../lib/pdf.js";
-import { ESTACION_COLORES, SC_ENTREGA, cambioEstacion, camposEstacion, estadoEntrega, mkStations, normalizarMuebles, obraProgressAixa, saldoDeCobro } from "../lib/produccion.js";
+import { ESTACION_COLORES, SC_ENTREGA, cambioEstacion, camposEstacion, estadoEntrega, mkStations, normalizarMuebles, obraProgressAixa } from "../lib/produccion.js";
 import { ModalDiaAvance } from "./AvanceObra.jsx";
 import { Icono } from "../components/Icono.jsx";
 import { VisorFotos } from "../components/VisorFotos.jsx";
@@ -18,14 +18,13 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
   const ve = {
     produccion: rol !== "arquitecto" && rol !== "finanzas",
     materiales: rol !== "arquitecto" && rol !== "finanzas",
-    cobro: rol === "admin" || rol === "finanzas",
     obra: rol !== "finanzas",
   };
   const [solapa, setSolapa] = useState("resumen");
   const [datos, setDatos] = useState(null);
   useEffect(() => { document.title = `${p.nombre} · MaderoGest`; }, [p.nombre]);
   const [recarga, setRecarga] = useState(0);
-  const [editando, setEditando] = useState(null); // { tipo: "estacion" | "item" | "montos" | "adicional" | "dia", ... }
+  const [editando, setEditando] = useState(null); // { tipo: "estacion" | "item" | "dia", ... }
   const [ocupado, setOcupado] = useState(false);
   const [visor, setVisor] = useState(null);   // { fotos, inicio }
   const ids = entregas.map(e => e.id);
@@ -44,7 +43,6 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
     finally { setOcupado(false); }
   }
 
-  const cambiarCobro = (c, cambio) => guardar(() => modificarFila("cobros", c.id, fila => ({ ...cambio(fila), updated_at: new Date().toISOString() })), "No se pudo guardar el cobro");
   const cambiarItems = (lista, cambio) => guardar(() => modificarFila("materiales", lista.id, fila => ({ items: cambio(fila.items || []), updated_at: new Date().toISOString() })), "No se pudo guardar el material");
 
   async function guardarEstacion({ prod, idx }, form) {
@@ -73,7 +71,6 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
     const base = { obra_id: e.id, obra_nombre: e.nombre, obra_lugar: e.lugar };
     if (tipo === "produccion") return guardar(() => insertAixaObra({ obra_id: e.id, name: e.nombre, client: e.lugar, start_date: null, due_date: e.fecha || null, description: e.notas || "", stations: mkStations(), history: [], clarifications: [] }), "No se pudo crear");
     if (tipo === "materiales") return guardar(() => insertMaterial({ ...base, items: [], notas: "" }), "No se pudo crear");
-    if (tipo === "cobro") return guardar(() => insertCobro({ ...base, monto_total: 0, adelanto_cobrado: false, adelanto_monto: 0, adelanto_porcentaje: 0, total_cobrado: false, total_fecha: null, plazo_pago: "", adicionales: [] }), "No se pudo crear");
   }
 
   useEffect(() => {
@@ -81,17 +78,16 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
     const lista = `in.(${ids.map(id => `"${id}"`).join(",")})`;
     const pedir = (ok, ruta) => ok && ids.length ? sbFetch(ruta).catch(e => { console.error("Ficha:", e); return []; }) : Promise.resolve([]);
     (async () => {
-      const [produccion, materiales, cobros, obrasAvance, aceptadas] = await Promise.all([
+      const [produccion, materiales, obrasAvance, aceptadas] = await Promise.all([
         pedir(ve.produccion, `avance_obras?obra_id=${lista}`),
         pedir(ve.materiales, `materiales?obra_id=${lista}`),
-        pedir(ve.cobro, `cobros?obra_id=${lista}`),
         pedir(ve.obra, `obras_avance?obra_id=${lista}`),
         sbFetch(`obras_aceptadas?proyecto_id=eq.${encodeURIComponent(p.id)}&select=id,nombre,archivos`).catch(() => []),
       ]);
       const dias = obrasAvance.length
         ? await sbFetch(`avance_dias?obra_id=in.(${obrasAvance.map(o => `"${o.id}"`).join(",")})&order=fecha.desc`).catch(() => [])
         : [];
-      if (vivo) setDatos({ produccion, materiales, cobros, obrasAvance, dias, aceptadas });
+      if (vivo) setDatos({ produccion, materiales, obrasAvance, dias, aceptadas });
     })();
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -103,7 +99,7 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
   const proxima = pendientes.find(e => e.fecha);
 
   // Totales de la obra para los números de arriba
-  const tot = { pct: null, faltan: 0, items: 0, saldo: 0, conMonto: 0, ultimoDia: null };
+  const tot = { pct: null, faltan: 0, items: 0, ultimoDia: null };
   if (datos) {
     const prods = ordenadas.map(e => de(datos.produccion, e)).filter(Boolean);
     if (prods.length) tot.pct = Math.round(prods.reduce((s, o) => s + obraProgressAixa(o), 0) / prods.length);
@@ -112,8 +108,6 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
       const r = resumenMateriales(items);
       tot.faltan += r.faltaPedir.length + r.faltaRecibir.length;
       tot.items += items.length;
-      const c = de(datos.cobros, e);
-      if (c && Number(c.monto_total) > 0) { tot.conMonto++; tot.saldo += saldoDeCobro(c); }
     });
     tot.ultimoDia = datos.dias[0]?.fecha || null;
   }
@@ -122,8 +116,7 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
     { label: "Entregadas", valor: `${ordenadas.length - pendientes.length} de ${ordenadas.length}`, color: "#2563EB" },
     ve.produccion && { label: "Producción", valor: datos ? (tot.pct == null ? "—" : `${tot.pct}%`) : "…", color: "#D97706" },
     ve.materiales && { label: "Materiales que faltan", valor: datos ? (tot.items ? String(tot.faltan) : "Sin cargar") : "…", color: !tot.items ? "#94A3B8" : tot.faltan ? "#DC2626" : "#059669" },
-    ve.cobro && { label: "Falta cobrar", valor: datos ? (tot.conMonto ? pesos(tot.saldo) : "Sin montos") : "…", color: "#7C3AED" },
-    ve.obra && !ve.cobro && { label: "Último avance de obra", valor: datos ? (tot.ultimoDia ? formatDate(tot.ultimoDia) : "—") : "…", color: "#B45309" },
+    ve.obra && { label: "Último avance de obra", valor: datos ? (tot.ultimoDia ? formatDate(tot.ultimoDia) : "—") : "…", color: "#B45309" },
   ].filter(Boolean);
 
   const solapas = [
@@ -131,7 +124,6 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
     { id: "entregas", label: `Entregas (${ordenadas.length})` },
     ve.produccion && { id: "produccion", label: "Producción" },
     ve.materiales && { id: "materiales", label: "Materiales" },
-    ve.cobro && { id: "cobro", label: "Cobro" },
     ve.obra && { id: "obra", label: "Avance de obra" },
     { id: "archivos", label: "Archivos" },
   ].filter(Boolean);
@@ -144,11 +136,6 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
   const boton = { padding: "5px 11px", background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 7, color: "#475569", fontSize: 12, fontWeight: 600, cursor: ocupado ? "wait" : "pointer", fontFamily: "'Inter', sans-serif", whiteSpace: "nowrap" };
   const botonAgregar = { ...boton, background: "#ffffff", border: "1px dashed #CBD5E1", color: "#2563EB" };
   const botonCrear = (tipo, e, texto) => <button disabled={ocupado} onClick={() => crearRegistro(tipo, e)} style={{ ...botonAgregar, marginTop: 8 }}>{texto}</button>;
-  const tilde = (ok, onChange, texto) => (
-    <label style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer", color: ok ? "#059669" : "#94A3B8", fontWeight: 600 }}>
-      <input type="checkbox" checked={!!ok} disabled={ocupado} onChange={onChange} style={{ width: 16, height: 16, accentColor: "#059669", cursor: "pointer", margin: 0 }} />{texto}
-    </label>
-  );
   const encabezadoEntrega = (e, acciones) => {
     const est = estadoEntrega(e);
     return (
@@ -211,7 +198,6 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
                     <th style={{ padding: "6px 8px" }}>ENTREGA</th><th style={{ padding: "6px 8px" }}>FECHA</th>
                     {ve.produccion && <th style={{ padding: "6px 8px" }}>PRODUCCIÓN</th>}
                     {ve.materiales && <th style={{ padding: "6px 8px" }}>MATERIALES</th>}
-                    {ve.cobro && <th style={{ padding: "6px 8px" }}>COBRO</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -222,7 +208,6 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
                     const enCurso = prod && (prod.stations || []).find(s => s.status !== "done");
                     const mat = resumenMateriales(de(datos.materiales, e)?.items || []);
                     const nItems = (de(datos.materiales, e)?.items || []).length;
-                    const c = de(datos.cobros, e);
                     return (
                       <tr key={e.id} style={{ borderTop: "1px solid #F1F5F9" }}>
                         <td style={{ padding: "10px 8px", fontWeight: 600, color: "#1A2B4A" }}>{e.etiqueta || "Entrega"}</td>
@@ -240,11 +225,6 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
                           {!nItems ? <span style={{ color: "#94A3B8" }}>Sin cargar</span>
                             : mat.completo ? <span style={{ color: "#059669", fontWeight: 600 }}><Icono n="check" /> Completos</span>
                             : <span style={{ color: "#DC2626", fontWeight: 600 }}>{[mat.faltaPedir.length && `${mat.faltaPedir.length} sin pedir`, mat.faltaRecibir.length && `${mat.faltaRecibir.length} sin recibir`].filter(Boolean).join(" · ")}</span>}
-                        </td>}
-                        {ve.cobro && <td style={{ padding: "10px 8px", fontSize: 12 }}>
-                          {!c ? "—" : c.total_cobrado ? <span style={{ color: "#059669", fontWeight: 600 }}><Icono n="check" /> Cobrada</span>
-                            : Number(c.monto_total) > 0 ? <span style={{ fontWeight: 600 }}>Falta {pesos(saldoDeCobro(c))}</span>
-                            : <span style={{ color: "#94A3B8" }}>Monto sin cargar</span>}
                         </td>}
                       </tr>
                     );
@@ -340,30 +320,6 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
         );
       }))}
 
-      {solapa === "cobro" && (cargando || ordenadas.map(e => {
-        const c = de(datos.cobros, e);
-        const fila = (label, valor) => <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "7px 0", borderTop: "1px solid #F1F5F9", fontSize: 13 }}><span style={{ color: "#64748B" }}>{label}</span><span style={{ fontWeight: 600, color: "#1A2B4A", textAlign: "right" }}>{valor}</span></div>;
-        return (
-          <div key={e.id} style={tarjeta}>
-            {encabezadoEntrega(e, c && <>
-              <button disabled={ocupado} onClick={() => setEditando({ tipo: "montos", c })} style={boton}>Editar montos</button>
-              <button disabled={ocupado} onClick={() => setEditando({ tipo: "adicional", c, adicional: null })} style={botonAgregar}>+ Adicional</button>
-            </>)}
-            {!c ? <>{vacio("Sin registro en Cobros.")}{botonCrear("cobro", e, "+ Agregar a Cobros")}</> : <>
-              {fila("Monto total", Number(c.monto_total) > 0 ? pesos(c.monto_total) : "Sin cargar")}
-              {fila(`Adelanto${Number(c.adelanto_monto) > 0 ? ` (${pesos(c.adelanto_monto)})` : ""}`, tilde(c.adelanto_cobrado, () => cambiarCobro(c, f => ({ adelanto_cobrado: !f.adelanto_cobrado })), c.adelanto_cobrado ? "Cobrado" : "Pendiente"))}
-              {fila("Total", tilde(c.total_cobrado, () => cambiarCobro(c, f => ({ total_cobrado: !f.total_cobrado })), c.total_cobrado ? `Cobrado${c.total_fecha ? ` el ${formatDate(c.total_fecha)}` : ""}` : "Pendiente"))}
-              {fila("Plazo de pago", c.plazo_pago || "—")}
-              {(c.adicionales || []).map(a => <div key={a.id}>{fila(
-                <span onClick={() => setEditando({ tipo: "adicional", c, adicional: a })} title="Editar adicional" style={{ cursor: "pointer" }}>Adicional: {a.descripcion} · {pesos(a.monto)}</span>,
-                tilde(a.cobrado, () => cambiarCobro(c, f => ({ adicionales: (f.adicionales || []).map(x => x.id === a.id ? { ...x, cobrado: !x.cobrado } : x) })), a.cobrado ? "Cobrado" : "Pendiente")
-              )}</div>)}
-              {Number(c.monto_total) > 0 && fila("Falta cobrar", pesos(saldoDeCobro(c)))}
-            </>}
-          </div>
-        );
-      }))}
-
       {solapa === "obra" && (cargando || ordenadas.map(e => {
         const oa = de(datos.obrasAvance, e);
         const dias = oa ? datos.dias.filter(d => d.obra_id === oa.id) : [];
@@ -406,34 +362,6 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
             { key: "proveedor", label: "Proveedor", type: "text", initial: it?.proveedor || "" },
             { key: "estado", label: "Estado", type: "select", options: Object.entries(ESTADOS_MAT).map(([v, l]) => ({ v, l })), initial: it?.estado || "pendiente" },
             { key: "notas", label: "Notas", type: "textarea", initial: it?.notas || "" },
-          ]} />;
-      })()}
-
-      {editando?.tipo === "montos" && (() => {
-        const c = editando.c;
-        const num = n => Number(n) ? String(n) : "";
-        return <ModalSimple title="Montos y plazo del cobro" onClose={() => setEditando(null)}
-          onSave={f => cambiarCobro(c, () => ({ monto_total: parseFloat(f.monto_total) || 0, adelanto_monto: parseFloat(f.adelanto_monto) || 0, adelanto_porcentaje: parseFloat(f.adelanto_porcentaje) || 0, total_fecha: f.total_fecha || null, plazo_pago: f.plazo_pago || "" }))}
-          fields={[
-            { key: "monto_total", label: "Monto total del contrato ($)", type: "number", initial: num(c.monto_total) },
-            { key: "adelanto_monto", label: "Monto del adelanto ($)", type: "number", initial: num(c.adelanto_monto) },
-            { key: "adelanto_porcentaje", label: "Adelanto: porcentaje del total (%)", type: "number", initial: num(c.adelanto_porcentaje) },
-            { key: "total_fecha", label: "Fecha de cobro del total", type: "date", initial: c.total_fecha || "" },
-            { key: "plazo_pago", label: "Plazo de pago del cliente (ej: 30 días, contado)", type: "text", initial: c.plazo_pago || "" },
-          ]} />;
-      })()}
-
-      {editando?.tipo === "adicional" && (() => {
-        const { c, adicional: a } = editando;
-        return <ModalSimple title={a ? "Editar adicional" : "Agregar adicional"} onClose={() => setEditando(null)}
-          onSave={f => cambiarCobro(c, fila => {
-            const datosAdic = { descripcion: f.descripcion.trim(), monto: parseFloat(f.monto) || 0 };
-            const adics = fila.adicionales || [];
-            return { adicionales: a ? adics.map(x => x.id === a.id ? { ...x, ...datosAdic } : x) : [...adics, { id: uid(), ...datosAdic, cobrado: false }] };
-          })}
-          fields={[
-            { key: "descripcion", label: "Descripción", type: "text", required: true, initial: a?.descripcion || "" },
-            { key: "monto", label: "Monto ($)", type: "number", initial: a?.monto ? String(a.monto) : "" },
           ]} />;
       })()}
 

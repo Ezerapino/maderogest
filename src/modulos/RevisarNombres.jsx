@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Icono } from "../components/Icono.jsx";
 import { avisar } from "../lib/avisos.js";
 import { CerrarConAtras } from "../lib/atras.js";
-import { getAixaObras, getCobros, getMateriales, getObrasAceptadas, getObrasAvance, renombrarObra, sincronizarEntrega, updateObraAceptada } from "../lib/datos.js";
+import { getAixaObras, getMateriales, getObrasAceptadas, getObrasAvance, renombrarObra, sincronizarEntrega, updateObraAceptada } from "../lib/datos.js";
 import { nombresParecidos } from "../lib/formato.js";
 
 export function RevisarNombres({ obras, proyectos, onClose, onCambio }) {
@@ -14,9 +14,9 @@ export function RevisarNombres({ obras, proyectos, onClose, onCambio }) {
 
   useEffect(() => {
     let vigente = true;
-    Promise.all([getObrasAceptadas(), getCobros(), getMateriales(), getAixaObras(), getObrasAvance()])
-      .then(([aceptadas, cobros, materiales, produccion, avance]) => { if (vigente) setDatos({ aceptadas: aceptadas || [], cobros: cobros || [], materiales: materiales || [], produccion: produccion || [], avance: avance || [] }); })
-      .catch(e => { if (vigente) { avisar(`No se pudieron leer los datos: ${e.message}`, { tipo: "error" }); setDatos({ aceptadas: [], cobros: [], materiales: [], produccion: [], avance: [] }); } });
+    Promise.all([getObrasAceptadas(), getMateriales(), getAixaObras(), getObrasAvance()])
+      .then(([aceptadas, materiales, produccion, avance]) => { if (vigente) setDatos({ aceptadas: aceptadas || [], materiales: materiales || [], produccion: produccion || [], avance: avance || [] }); })
+      .catch(e => { if (vigente) { avisar(`No se pudieron leer los datos: ${e.message}`, { tipo: "error" }); setDatos({ aceptadas: [], materiales: [], produccion: [], avance: [] }); } });
     return () => { vigente = false; };
   }, [recarga]);
 
@@ -43,7 +43,6 @@ export function RevisarNombres({ obras, proyectos, onClose, onCambio }) {
       const e = entregaDe(r.obra_id);
       if (e && nombreDe(r) !== e.nombre) desactualizadas.push({ id: `${pestana}-${r.id}`, pestana, actual: nombreDe(r), entrega: e });
     });
-    revisar(datos.cobros, "Cobros", r => r.obra_nombre);
     revisar(datos.materiales, "Materiales", r => r.obra_nombre);
     revisar(datos.produccion, "Producción", r => r.name);
     revisar(datos.avance, "Avance de obra", r => r.nombre);

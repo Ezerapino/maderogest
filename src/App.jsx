@@ -12,7 +12,6 @@ import { RUTAS_PESTANAS, navegar, useRuta } from "./lib/rutas.js";
 import { ObrasAceptadasModule } from "./modulos/Aceptadas.jsx";
 import { ConfigWhatsApp, GestionUsuarios } from "./modulos/Administracion.jsx";
 import { AvanceObraModule } from "./modulos/AvanceObra.jsx";
-import { CobrosModule } from "./modulos/Cobros.jsx";
 import { EntregasModule } from "./modulos/Entregas.jsx";
 import { HistorialModule } from "./modulos/Historial.jsx";
 import { MantenimientoModule } from "./modulos/Mantenimiento.jsx";
@@ -102,7 +101,6 @@ function Aplicacion() {
   const isAdmin = sesion?.rol === "admin";
   const isFinanzas = sesion?.rol === "finanzas";
   const isArquitecto = sesion?.rol === "arquitecto";
-  const canSeeCobros = isAdmin || isFinanzas;
   const canSeeAvanceProduccion = !isArquitecto && !isFinanzas;
   const canSeeAvanceObra = !isFinanzas;
   const canSeeMateriales = !isArquitecto && !isFinanzas;
@@ -110,13 +108,13 @@ function Aplicacion() {
   const canSeeHistorial = sesion?.email?.toLowerCase() === EMAIL_HISTORIAL;
 
   // La pestaña sale de la dirección; si el rol no la puede ver (o la dirección es "/"), va a su pantalla de inicio
-  const puedeVer = { entregas: true, aceptadas: true, avance: canSeeAvanceProduccion, avance_obra: canSeeAvanceObra, cobros: canSeeCobros, materiales: canSeeMateriales, mantenimiento: canSeeMantenimiento, historial: canSeeHistorial };
-  const activeTab = ruta.pestana && puedeVer[ruta.pestana] ? ruta.pestana : isFinanzas ? "cobros" : "entregas";
+  const puedeVer = { entregas: true, aceptadas: true, avance: canSeeAvanceProduccion, avance_obra: canSeeAvanceObra, materiales: canSeeMateriales, mantenimiento: canSeeMantenimiento, historial: canSeeHistorial };
+  const activeTab = ruta.pestana && puedeVer[ruta.pestana] ? ruta.pestana : "entregas";
   const setActiveTab = t => navegar(`/${RUTAS_PESTANAS[t]}`);
   useEffect(() => {
     if (!sesion) return;
     if (!ruta.fichaId && ruta.pestana !== activeTab) navegar(`/${RUTAS_PESTANAS[activeTab]}`, { reemplazar: true });
-    if (!ruta.fichaId) document.title = activeTab === "entregas" ? "MaderoGest" : `${{ aceptadas: "Obras Aceptadas", avance: "Producción", avance_obra: "Avance de Obra", cobros: "Cobros", materiales: "Materiales", mantenimiento: "Mantenimiento planta", historial: "Historial" }[activeTab]} · MaderoGest`;
+    if (!ruta.fichaId) document.title = activeTab === "entregas" ? "MaderoGest" : `${{ aceptadas: "Obras Aceptadas", avance: "Producción", avance_obra: "Avance de Obra", materiales: "Materiales", mantenimiento: "Mantenimiento planta", historial: "Historial" }[activeTab]} · MaderoGest`;
   }, [sesion, ruta, activeTab]);
   const activas = entregasActivas.filter(o => o.estado !== "terminado");
   const urgentes = activas.filter(o => { const d = diasRestantes(o.fecha); return d >= 0 && d <= 7; });
@@ -146,7 +144,6 @@ function Aplicacion() {
               { id:"aceptadas",   icono:"carpeta", nombre:"Obras Aceptadas",      corto:"Aceptadas",  ver:true },
               { id:"avance",      icono:"fabrica", nombre:"Avance de Producción", corto:"Producción", ver:canSeeAvanceProduccion },
               { id:"avance_obra", icono:"casa", nombre:"Avance de Obra",       corto:"Obra",       ver:canSeeAvanceObra },
-              { id:"cobros",      icono:"dinero", nombre:"Cobros",               corto:"Cobros",     ver:canSeeCobros, color:"#7C3AED" },
               { id:"materiales",  icono:"madera", nombre:"Materiales",           corto:"Materiales", ver:canSeeMateriales, color:"#0F766E", alertas:matAlertCount, alertaTitulo:`${matAlertCount} obra(s) con entrega próxima y materiales faltantes` },
               { id:"mantenimiento", icono:"llave", nombre:"Mantenimiento planta", corto:"Planta", ver:canSeeMantenimiento, color:"#B45309", alertas:mantAlertCount, alertaTitulo:`${mantAlertCount} tarea(s) de mantenimiento con más de ${DIAS_ALERTA_MANTENIMIENTO} días sin hacer` },
             ].filter(t => t.ver).map(t => {
@@ -205,7 +202,6 @@ function Aplicacion() {
         {activeTab === "aceptadas" && <ObrasAceptadasModule sesion={sesion} proyectos={proyectos} recargarObras={recargarObras} />}
         {activeTab === "avance" && canSeeAvanceProduccion && <AvanceModule sesion={sesion} entregas={obras} riesgos={riesgos} />}
         {activeTab === "avance_obra" && canSeeAvanceObra && <AvanceObraModule sesion={sesion} entregas={obras} />}
-        {activeTab === "cobros" && canSeeCobros && <CobrosModule entregas={obras} />}
         {activeTab === "materiales" && canSeeMateriales && <MaterialesModule sesion={sesion} entregas={obras} />}
         {activeTab === "mantenimiento" && canSeeMantenimiento && <MantenimientoModule sesion={sesion} />}
         {activeTab === "historial" && canSeeHistorial && <HistorialModule />}

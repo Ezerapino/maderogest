@@ -8,8 +8,8 @@ const buscado = (process.argv[2] || "").toLowerCase();
 const { data: proyectos } = await db.from("proyectos").select("id, nombre");
 const p = proyectos.find(x => x.nombre.toLowerCase().includes(buscado));
 if (!p) { console.log("No encontré la obra. Obras:", proyectos.map(x => x.nombre).join(", ")); process.exit(1); }
-const { proyecto, ...datos } = await datosDeLaObra(db, p.id, true);
+const { proyecto, ...datos } = await datosDeLaObra(db, p.id);
 const json = JSON.stringify(datos, null, 1);
 console.log(json.slice(0, 4000));
 console.log(`\n${proyecto.nombre}: ${json.length} caracteres de datos`);
-console.log(htmlInforme(proyecto.nombre, { estado_titulo: "Prueba", semaforo: "amarillo", resumen: "<b>escapado</b>", fechas_clave: [], entregas: [], produccion: [], demoras: ["x"], faltantes: [], adicionales: [], cobros: "", proximos_pasos: [] }).length > 0 ? "HTML ok" : "HTML vacío");
+console.log(htmlInforme(proyecto.nombre, { estado_titulo: "Prueba", semaforo: "amarillo", resumen: "<b>escapado</b>", fechas_clave: [], entregas: [], produccion: [], demoras: ["x"], faltantes: [], adicionales: [], proximos_pasos: [] }).length > 0 ? "HTML ok" : "HTML vacío");
