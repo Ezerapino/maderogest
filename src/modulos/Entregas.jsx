@@ -44,7 +44,7 @@ export function EntregasModule({ sesion, obras, proyectos, recargarObras, riesgo
   function coincide(o, p) {
     if (search) {
       const q = search.toLowerCase();
-      if (![p.nombre, p.lugar, o.nombre, o.etiqueta, o.notas].some(t => (t || "").toLowerCase().includes(q))) return false;
+      if (![p.nombre, p.lugar, p.orden_trabajo, o.nombre, o.etiqueta, o.notas].some(t => (t || "").toLowerCase().includes(q))) return false;
     }
     if (mesFilter && !(o.fecha || "").startsWith(mesFilter) && !(o.fecha_inicio || "").startsWith(mesFilter)) return false;
     if (filter === "todas") return true;
@@ -73,9 +73,9 @@ export function EntregasModule({ sesion, obras, proyectos, recargarObras, riesgo
     setGuardando(true);
     try {
       if (modal.modo === "nueva-obra") {
-        await crearObraConEntrega({ nombre: obraForm.nombre, lugar: obraForm.lugar, entrega: entregaForm, sesion });
+        await crearObraConEntrega({ nombre: obraForm.nombre, lugar: obraForm.lugar, orden_trabajo: obraForm.orden_trabajo, entrega: entregaForm, sesion });
       } else if (modal.modo === "editar-obra") {
-        await renombrarObra(modal.proyecto.id, { nombre: obraForm.nombre, lugar: obraForm.lugar });
+        await renombrarObra(modal.proyecto.id, { nombre: obraForm.nombre, lugar: obraForm.lugar, orden_trabajo: obraForm.orden_trabajo });
       } else {
         const p = modal.proyecto, existente = modal.entrega;
         const etiqueta = entregaForm.etiqueta.trim() || null;
@@ -287,7 +287,12 @@ export function EntregasModule({ sesion, obras, proyectos, recargarObras, riesgo
                     {puedeArchivar && <MenuMas estiloBoton={btnIcono} titulo="Más acciones de la obra" opciones={[{ texto: "Archivar obra", icono: "archivo", peligro: true, onClick: () => archivarObra(p) }]} />}
                   </div>
                 </div>
-                {p.lugar && <div style={{ fontSize:12, color:"#64748B", marginBottom:10 }}><Icono n="ubicacion" /> {p.lugar}</div>}
+                {(p.lugar || p.orden_trabajo) && (
+                  <div style={{ fontSize:12, color:"#64748B", marginBottom:10, display:"flex", gap:12, flexWrap:"wrap" }}>
+                    {p.orden_trabajo && <span style={{ fontWeight:600, color:"#475569" }}>OT {p.orden_trabajo}</span>}
+                    {p.lugar && <span><Icono n="ubicacion" /> {p.lugar}</span>}
+                  </div>
+                )}
                 <div style={{ fontSize:11, color:"#94A3B8", fontWeight:600, letterSpacing:0.4, marginBottom:6 }}>
                   {todas.length} ENTREGA{todas.length !== 1 ? "S" : ""}{hayFiltro && visibles.length < todas.length ? ` · MOSTRANDO ${visibles.length}` : ""}
                 </div>
@@ -372,7 +377,7 @@ export function EntregasModule({ sesion, obras, proyectos, recargarObras, riesgo
 function ModalObraEntrega({ modo, proyecto, entrega, etiquetaSugerida = "", proyectos = [], guardando, onClose, onSave }) {
   const conObra = modo === "nueva-obra" || modo === "editar-obra";
   const conEntrega = modo !== "editar-obra";
-  const [obraForm, setObraForm] = useState({ nombre: proyecto?.nombre || "", lugar: proyecto?.lugar || "" });
+  const [obraForm, setObraForm] = useState({ nombre: proyecto?.nombre || "", lugar: proyecto?.lugar || "", orden_trabajo: proyecto?.orden_trabajo || "" });
   const [form, setForm] = useState({
     etiqueta: entrega ? (entrega.etiqueta || "") : etiquetaSugerida, fecha_inicio: entrega?.fecha_inicio || "", fecha: entrega?.fecha || "",
     estado: entrega?.estado || "pendiente", muebles: normalizarMuebles(entrega?.muebles), notas: entrega?.notas || "",
@@ -448,7 +453,8 @@ function ModalObraEntrega({ modo, proyecto, entrega, etiquetaSugerida = "", proy
               );
             })()}
             {inpObra("Dirección", "lugar", "Calle, número, barrio...")}
-            {modo === "editar-obra" && <div style={{ fontSize:12, color:"#64748B", marginBottom:20 }}>El nombre y la dirección se actualizan en todas las entregas y pestañas de esta obra.</div>}
+            {inpObra("N° de orden de trabajo (opcional)", "orden_trabajo", "Ej: 1234")}
+            {modo === "editar-obra" && <div style={{ fontSize:12, color:"#64748B", marginBottom:20 }}>El nombre, la dirección y la orden de trabajo se actualizan en todas las entregas y pestañas de esta obra.</div>}
           </>)}
           {modo === "nueva-obra" && <div style={{ fontSize:11, fontWeight:700, color:"#94A3B8", letterSpacing:0.5, margin:"4px 0 12px", paddingTop:14, borderTop:"1px solid #F1F5F9" }}>PRIMERA ENTREGA</div>}
           {conEntrega && (<>

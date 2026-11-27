@@ -166,9 +166,10 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
       <div style={{ marginBottom: 18 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <h1 style={{ fontFamily: "'Sora', sans-serif", fontSize: 24, fontWeight: 800, color: "#1A2B4A", margin: 0 }}>{p.nombre}</h1>
-          <button title="Cambiar nombre o dirección de la obra" onClick={() => onModal({ modo: "editar-obra", proyecto: p })} style={boton}><Icono n="editar" /> Editar obra</button>
+          <button title="Cambiar nombre, dirección u orden de trabajo de la obra" onClick={() => onModal({ modo: "editar-obra", proyecto: p })} style={boton}><Icono n="editar" /> Editar obra</button>
         </div>
         <div style={{ fontSize: 13, color: "#64748B", marginTop: 6, display: "flex", gap: 14, flexWrap: "wrap" }}>
+          {p.orden_trabajo && <span style={{ fontWeight: 600, color: "#475569" }}>OT {p.orden_trabajo}</span>}
           {p.lugar && <span><Icono n="ubicacion" /> {p.lugar}</span>}
           <span><Icono n="paquete" /> {ordenadas.length} entrega{ordenadas.length !== 1 ? "s" : ""}</span>
           {proxima && <span><Icono n="saltar" /> Próxima: {proxima.etiqueta || "entrega"} el {formatDate(proxima.fecha)} ({estadoEntrega(proxima).label.toLowerCase()})</span>}

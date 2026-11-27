@@ -116,11 +116,11 @@ function ImportarMaterialesIA({ lista, onClose, onAgregar }) {
         {paso === "revisar" && (
           <>
             {observaciones && <div style={{ padding:"10px 14px", background:"#FFFBEB", border:"1px solid #FDE68A", borderRadius:8, color:"#92400E", fontSize:12, marginBottom:12 }}><Icono n="mensaje" /> {observaciones}</div>}
-            <div style={{ fontSize:12, color:"#64748B", marginBottom:8 }}>{items.length} materiales encontrados en "{archivoNombre}". Corregí lo que haga falta, destildá lo que no va y marcá lo que ya tienen en stock.</div>
+            <div style={{ fontSize:12, color:"#64748B", marginBottom:8 }}>{items.length} materiales encontrados en "{archivoNombre}". Corregí lo que haga falta y destildá lo que no va. Se cargan todos como "Falta pedir"; quien controla el pañol marca después lo que ya está en stock.</div>
             <div style={{ overflowX:"auto", border:"1px solid #E2E8F0", borderRadius:10 }}>
               <table style={{ width:"100%", borderCollapse:"collapse", fontSize:12 }}>
                 <thead><tr style={{ background:"#F8FAFC", color:"#475569", textAlign:"left" }}>
-                  {["","Descripción","Cant.","Unidad","Tipo","Medidas (L × An × Esp)","Color","¿Pedir?"].map(h => <th key={h} style={{ padding:"8px 6px", fontWeight:600, borderBottom:"1px solid #E2E8F0", whiteSpace:"nowrap" }}>{h}</th>)}
+                  {["","Descripción","Cant.","Unidad","Tipo","Medidas (L × An × Esp)","Color"].map(h => <th key={h} style={{ padding:"8px 6px", fontWeight:600, borderBottom:"1px solid #E2E8F0", whiteSpace:"nowrap" }}>{h}</th>)}
                 </tr></thead>
                 <tbody>
                   {items.map(it => (
@@ -136,12 +136,6 @@ function ImportarMaterialesIA({ lista, onClose, onAgregar }) {
                         </div>
                       </td>
                       <td style={{ padding:"6px", width:110 }}><input style={inp} value={it.color} onChange={e => setItem(it.id, "color", e.target.value)} /></td>
-                      <td style={{ padding:"6px", width:130 }}>
-                        <select style={inp} value={it.estado} onChange={e => setItem(it.id, "estado", e.target.value)}>
-                          <option value="pendiente"><Icono n="carrito" /> Hay que pedirlo</option>
-                          <option value="stock"><Icono n="paquete" /> En stock</option>
-                        </select>
-                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -234,7 +228,7 @@ export function MaterialesModule({ sesion, entregas = [] }) {
         const idx = items.findIndex(i => i.id === editingItem);
         if (idx >= 0) items[idx] = { ...items[idx], ...itemData };
       } else {
-        items.push({ id: uid(), ...itemData });
+        items.push({ id: uid(), ...itemData, estado: "pendiente" });
       }
       return { items };
     });
@@ -321,12 +315,12 @@ export function MaterialesModule({ sesion, entregas = [] }) {
     { key:"terminacion", label:"Terminación",          type:"combo",  opts:TERMINACIONES, ph:"Elegí o escribí" },
     { key:"marca",       label:"Marca",                type:"text",   ph:"Ej: Masisa, Arauco" },
     { key:"proveedor",   label:"Proveedor",            type:"text",   ph:"Ej: Maderería Centro", soloPedir:true },
-    { key:"estado",      label:"Estado del pedido",    type:"select", opts:ESTADOS_MAT_PEDIR.map(v=>({v,l:ESTADOS_MAT[v]})), isObj:true, soloPedir:true },
+    { key:"estado",      label:"Estado del pedido",    type:"select", opts:ESTADOS_MAT_PEDIR.map(v=>({v,l:ESTADOS_MAT[v]})), isObj:true, soloPedir:true, soloEditar:true },
     { key:"cantidad_recibida", label:"Cantidad que llegó", type:"text", ph:"Ej: 3", soloParcial:true },
     { key:"orden_pedido",  label:"N° de pedido",       type:"text",   ph:"Ej: OP-0051", soloPedir:true },
     { key:"numero_remito", label:"N° de remito",       type:"text",   ph:"Ej: R-0001234", soloPedir:true },
     { key:"notas",       label:"Notas adicionales",    type:"text",   ph:"Observaciones...", full:true },
-  ].filter(f => (!f.soloPedir || itemData.estado !== "stock") && (!f.soloParcial || itemData.estado === "parcial"));
+  ].filter(f => (!f.soloPedir || itemData.estado !== "stock") && (!f.soloParcial || itemData.estado === "parcial") && (!f.soloEditar || editingItem));
 
   return (
     <div>
@@ -642,7 +636,13 @@ export function MaterialesModule({ sesion, entregas = [] }) {
           <CerrarConAtras onClose={() => setShowItemModal(false)} />
           <div className="modal-caja" style={{ background:"#fff", borderRadius:14, width:"100%", maxWidth:560, maxHeight:"90vh", overflowY:"auto", padding:24, boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
             <h3 style={{ fontFamily:"'Sora', sans-serif", fontSize:16, fontWeight:700, color:"#1A2B4A", margin:"0 0 14px" }}>{editingItem ? "Editar material" : "Agregar material"}</h3>
-            <div style={{ display:"flex", gap:8, marginBottom:16 }}>
+            {/* Un material nuevo siempre entra como "Falta pedir": quien controla el stock del pañol lo marca después como "En stock" si ya está */}
+            {!editingItem && (
+              <div style={{ padding:"9px 12px", borderRadius:8, background:"#FFF7ED", border:"1px solid #FDE68A", color:"#92400E", fontSize:12, marginBottom:16, display:"flex", alignItems:"center", gap:6 }}>
+                <Icono n="carrito" /> Se carga como <b>Falta pedir</b>. Quien controla el pañol lo marca como "En stock" si ya está.
+              </div>
+            )}
+            {editingItem && <div style={{ display:"flex", gap:8, marginBottom:16 }}>
               {[{ stock:false, label:"Hay que pedirlo", icono:"carrito" }, { stock:true, label:"Lo tenemos en stock", icono:"paquete" }].map(op => {
                 const activo = (itemData.estado === "stock") === op.stock;
                 return (
@@ -654,7 +654,7 @@ export function MaterialesModule({ sesion, entregas = [] }) {
                       color: activo ? (op.stock?"#7C3AED":"#D97706") : "#64748B", display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}><Icono n={op.icono} />{op.label}</button>
                 );
               })}
-            </div>
+            </div>}
             <div className="grid-form" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               {CAMPOS_ITEM.map(f => (
                 <div key={f.key} style={{ gridColumn: f.full ? "1 / -1" : "auto" }}>

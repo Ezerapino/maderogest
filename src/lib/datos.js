@@ -146,10 +146,10 @@ export async function sincronizarEntrega(e) {
 
 // Cambia el nombre (y la dirección, si se pasa) de una obra en todos lados: la obra, sus entregas,
 // las otras pestañas y las obras aceptadas vinculadas. Es el único lugar donde se renombra una obra.
-export async function renombrarObra(proyectoId, { nombre, lugar }) {
+export async function renombrarObra(proyectoId, { nombre, lugar, orden_trabajo }) {
   const [p] = await sbFetch(`proyectos?id=eq.${proyectoId}&select=*`);
   if (!p) throw new Error("La obra ya no existe. Recargá la página.");
-  const datos = { nombre: nombre.trim(), ...(lugar !== undefined ? { lugar: lugar.trim() } : {}) };
+  const datos = { nombre: nombre.trim(), ...(lugar !== undefined ? { lugar: lugar.trim() } : {}), ...(orden_trabajo !== undefined && (orden_trabajo.trim() || p.orden_trabajo) ? { orden_trabajo: orden_trabajo.trim() || null } : {}) };
   await patchProyecto(proyectoId, datos);
   const obra = { ...p, ...datos };
   for (const e of (await sbFetch(`obras?proyecto_id=eq.${proyectoId}&select=*`)) || []) {
@@ -162,9 +162,9 @@ export async function renombrarObra(proyectoId, { nombre, lugar }) {
 }
 
 // Crea una obra con su primera entrega (y los registros de las otras pestañas)
-export async function crearObraConEntrega({ nombre, lugar, entrega, sesion }) {
+export async function crearObraConEntrega({ nombre, lugar, orden_trabajo, entrega, sesion }) {
   const ahora = new Date().toISOString();
-  const proyecto = { id: uid(), nombre: nombre.trim(), lugar: (lugar || "").trim(), creado_por: sesion.id, creado_en: ahora, archivada: false };
+  const proyecto = { id: uid(), nombre: nombre.trim(), lugar: (lugar || "").trim(), ...(orden_trabajo?.trim() ? { orden_trabajo: orden_trabajo.trim() } : {}), creado_por: sesion.id, creado_en: ahora, archivada: false };
   await upsertProyecto(proyecto);
   const etiqueta = entrega.etiqueta?.trim() || null;
   const e = {
