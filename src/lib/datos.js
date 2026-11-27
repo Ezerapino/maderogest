@@ -169,7 +169,7 @@ export async function crearObraConEntrega({ nombre, lugar, orden_trabajo, entreg
 }
 
 // Borra todos los archivos de una carpeta del bucket
-async function borrarCarpetaStorage(prefijo) {
+export async function borrarCarpetaStorage(prefijo) {
   const r = await fetch(`${SUPABASE_URL}/storage/v1/object/list/${AVANCE_BUCKET}`, {
     method: "POST", headers: { Authorization: authHeader(), apikey: SUPABASE_KEY, "Content-Type": "application/json" },
     body: JSON.stringify({ prefix: prefijo, limit: 1000 }),
@@ -197,7 +197,7 @@ export async function eliminarEntregaDefinitiva(id) {
     await sbFetch(`fichas_tecnicas?obra_id=eq.${a.id}`, { method: "DELETE" }).catch(() => {});
     await deleteObraAvanceById(a.id);
   }
-  for (const m of (await sbFetch(`materiales?obra_id=eq.${id}&select=id`)) || []) await borrarCarpetaStorage(`materiales-import/${m.id}`);
+  for (const m of (await sbFetch(`materiales?obra_id=eq.${id}&select=id`)) || []) { await borrarCarpetaStorage(`materiales-import/${m.id}`); await borrarCarpetaStorage(`materiales/${m.id}`); }
   await sbFetch(`materiales?obra_id=eq.${id}`, { method: "DELETE" });
   await sbFetch(`cobros?obra_id=eq.${id}`, { method: "DELETE" });
   await sbFetch(`avance_obras?obra_id=eq.${id}`, { method: "DELETE" });

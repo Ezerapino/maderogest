@@ -2,7 +2,9 @@
 import { useState, useEffect, useRef } from "react";
 import { BotonFicha, ModalElegirEntrega, SelectorVista, TablaOrdenable, UltimoAviso } from "../components/comunes.jsx";
 import { avisar, confirmar } from "../lib/avisos.js";
-import { apiFetch, deleteMaterialById, enviarAvisoAhora, getMateriales, getObrasAceptadas, insertMaterial, modificarFila, uploadArchivoImportacion, vinculoEntregas } from "../lib/datos.js";
+import { apiFetch, borrarCarpetaStorage, deleteFileAvance, deleteMaterialById, enviarAvisoAhora, getMateriales, getObrasAceptadas, insertMaterial, modificarFila, subirArchivo, uploadArchivoImportacion, vinculoEntregas } from "../lib/datos.js";
+import { esImagenAceptada as esImagen, formatFileSizeAceptada as fmtTam } from "../lib/aceptadas.js";
+import { VisorFotos } from "../components/VisorFotos.jsx";
 import { diasHastaFecha, fmtDateAixa, sinAcentos, textoDiasEntrega, uid } from "../lib/formato.js";
 import { CAMPOS_BUSQUEDA_MAT, DIAS_ALERTA_MAT, ESTADOS_MAT, ESTADOS_MAT_PEDIR, ESTADO_MAT_COLORS, EXT_IMPORTABLES, TERMINACIONES, TIPOS_MATERIAL, UNIDADES, alertasMateriales, detalleFaltante, entregaDeLista, extArchivo, normNombreObra, resumenMateriales } from "../lib/materiales.js";
 import { generarPDFMateriales } from "../lib/pdf.js";
@@ -176,6 +178,13 @@ export function MaterialesModule({ sesion, entregas = [] }) {
   const [enviandoResumen, setEnviandoResumen] = useState(false);
   const [search, setSearch] = useState("");
   const [vista, setVista] = useVista("materiales");
+  // Archivos de un material: se suben al elegirlos; los que se quitan se borran recién al guardar
+  const [subiendoArch, setSubiendoArch] = useState(false);
+  const subidosModal = useRef(new Set());   // subidos en esta edición y todavía no guardados
+  const quitadosModal = useRef([]);         // ya guardados que se quitaron en esta edición
+  const archRef = useRef(null);
+  const [abierto, setAbierto] = useState(null); // material desplegado (muestra sus archivos)
+  const [visor, setVisor] = useState(null);
   const isAdmin = sesion.rol === "admin";
   const puedeImportar = isAdmin || sesion.rol === "operario";
 
@@ -216,8 +225,39 @@ export function MaterialesModule({ sesion, entregas = [] }) {
 
   function abrirItemModal(item = null) {
     setEditingItem(item ? item.id : null);
-    setItemData(item ? { ...item, estado: item.estado || "pendiente" } : { nombre:"", tipo:"", cantidad:"", unidad:"Unidades", largo:"", ancho:"", espesor:"", color:"", terminacion:"", marca:"", proveedor:"", orden_pedido:"", numero_remito:"", cantidad_recibida:"", notas:"", estado:"pendiente" });
+    setItemData(item ? { ...item, estado: item.estado || "pendiente", archivos: item.archivos || [] } : { nombre:"", tipo:"", cantidad:"", unidad:"Unidades", largo:"", ancho:"", espesor:"", color:"", terminacion:"", marca:"", proveedor:"", orden_pedido:"", numero_remito:"", cantidad_recibida:"", notas:"", estado:"pendiente", archivos:[] });
+    subidosModal.current = new Set();
+    quitadosModal.current = [];
     setShowItemModal(true);
+  }
+
+  // Cerrar sin guardar: se borran los archivos que se subieron en esta edición
+  function cerrarItemModal() {
+    if (subiendoArch) return false;
+    for (const p of subidosModal.current) deleteFileAvance(p).catch(() => {});
+    subidosModal.current = new Set();
+    quitadosModal.current = [];
+    setShowItemModal(false);
+    setEditingItem(null);
+  }
+
+  async function subirArchivosItem(files) {
+    if (!files?.length) return;
+    setSubiendoArch(true);
+    for (const file of files) {
+      try {
+        const f = await subirArchivo(file, `materiales/${selected.id}`);
+        subidosModal.current.add(f.path);
+        setItemData(d => ({ ...d, archivos: [...(d.archivos || []), f] }));
+      } catch (e) { avisar(`No se pudo subir "${file.name}". ${e.message || ""}`, { tipo: "error" }); }
+    }
+    setSubiendoArch(false);
+  }
+
+  function quitarArchivoItem(path) {
+    setItemData(d => ({ ...d, archivos: (d.archivos || []).filter(f => f.path !== path) }));
+    if (subidosModal.current.has(path)) { subidosModal.current.delete(path); deleteFileAvance(path).catch(() => {}); }
+    else quitadosModal.current.push(path);
   }
 
   async function guardarItem() {
@@ -234,13 +274,19 @@ export function MaterialesModule({ sesion, entregas = [] }) {
     });
     // Si no se pudo guardar, la ventana queda abierta con lo escrito
     if (!ok) return;
+    for (const p of quitadosModal.current) deleteFileAvance(p).catch(() => {});
+    subidosModal.current = new Set();
+    quitadosModal.current = [];
     setShowItemModal(false);
     setEditingItem(null);
   }
 
   async function eliminarItem(itemId) {
-    if (!await confirmar("¿Eliminar este material?")) return;
-    await guardarLista(selected.id, l => ({ items: (l.items || []).filter(i => i.id !== itemId) }));
+    const item = (selected.items || []).find(i => i.id === itemId);
+    const nArch = item?.archivos?.length || 0;
+    if (!await confirmar(`¿Eliminar este material?${nArch ? ` También se borra${nArch !== 1 ? "n" : ""} su${nArch !== 1 ? "s" : ""} ${nArch} archivo${nArch !== 1 ? "s" : ""}.` : ""}`)) return;
+    if (await guardarLista(selected.id, l => ({ items: (l.items || []).filter(i => i.id !== itemId) })))
+      for (const f of (item?.archivos || [])) if (f.path) deleteFileAvance(f.path).catch(() => {});
   }
 
   async function cambiarEstadoItem(itemId, nuevoEstado) {
@@ -251,6 +297,7 @@ export function MaterialesModule({ sesion, entregas = [] }) {
     if (!await confirmar("¿Eliminar esta obra de Materiales? Esta acción no se puede deshacer.")) return;
     try {
       await deleteMaterialById(id);
+      borrarCarpetaStorage(`materiales/${id}`).catch(() => {});
       setSelected(null);
       await recargar();
     } catch { avisar("Error al eliminar.", { tipo: "error" }); }
@@ -577,8 +624,11 @@ export function MaterialesModule({ sesion, entregas = [] }) {
                       const medidas = [it.largo&&`L: ${it.largo}`, it.ancho&&`An: ${it.ancho}`, it.espesor&&`Esp: ${it.espesor}`].filter(Boolean).join("  ·  ");
                       const ok = it.estado==="recibido" || it.estado==="stock";
                       const buscado = itemCoincide(it);
+                      const archivos = it.archivos || [];
+                      const desplegado = abierto === it.id;
                       return (
-                        <div key={it.id} style={{ background: ok?"#F0FDF4":"#F8FAFC", border:`1px solid ${buscado?"#EAB308":ok?"#A7F3D0":"#E2E8F0"}`, boxShadow: buscado?"0 0 0 2px #FEF08A":"none", borderRadius:10, padding:"14px 16px" }}>
+                        <div key={it.id} onClick={() => setAbierto(desplegado ? null : it.id)} title={desplegado ? "Tocá para cerrar" : "Tocá para ver los archivos"}
+                          style={{ background: ok?"#F0FDF4":"#F8FAFC", border:`1px solid ${buscado?"#EAB308":desplegado?"#94A3B8":ok?"#A7F3D0":"#E2E8F0"}`, boxShadow: buscado?"0 0 0 2px #FEF08A":"none", borderRadius:10, padding:"14px 16px", cursor:"pointer" }}>
                           <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:10 }}>
                             <div style={{ flex:1 }}>
                               <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:6 }}>
@@ -595,10 +645,11 @@ export function MaterialesModule({ sesion, entregas = [] }) {
                                 {it.orden_pedido && <span><Icono n="lista" /> Pedido {it.orden_pedido}</span>}
                                 {it.numero_remito && <span><Icono n="recibo" /> Remito {it.numero_remito}</span>}
                                 {it.estado === "parcial" && <span style={{ color:"#DC2626", fontWeight:600 }}><Icono n="alerta" /> {it.cantidad_recibida ? `Llegaron ${it.cantidad_recibida} de ${it.cantidad || "?"}` : "Llegó incompleto"}</span>}
+                                {archivos.length > 0 && <span style={{ color:"#0F766E", fontWeight:600 }}><Icono n="clip" /> {archivos.length} archivo{archivos.length !== 1 ? "s" : ""}</span>}
                               </div>
                               {it.notas && <div style={{ marginTop:6, fontSize:12, color:"#94A3B8", fontStyle:"italic" }}>"{it.notas}"</div>}
                             </div>
-                            <div style={{ display:"flex", flexDirection:"column", gap:6, alignItems:"flex-end", flexShrink:0 }}>
+                            <div onClick={e => e.stopPropagation()} style={{ display:"flex", flexDirection:"column", gap:6, alignItems:"flex-end", flexShrink:0, cursor:"default" }}>
                               <select value={it.estado||"pendiente"} onChange={e => cambiarEstadoItem(it.id, e.target.value)}
                                 style={{ padding:"4px 8px", borderRadius:6, border:`1px solid ${ec.border}`, background:ec.bg, color:ec.text, fontSize:11, fontWeight:700, cursor:"pointer", outline:"none" }}>
                                 <option value="stock">En stock (no se pide)</option>
@@ -614,6 +665,14 @@ export function MaterialesModule({ sesion, entregas = [] }) {
                               </div>
                             </div>
                           </div>
+                          {desplegado && (
+                            <div onClick={e => e.stopPropagation()} style={{ marginTop:12, paddingTop:12, borderTop:"1px solid #E2E8F0", cursor:"default" }}>
+                              <div style={{ fontSize:12, fontWeight:600, color:"#475569", marginBottom:8 }}><Icono n="clip" /> Archivos</div>
+                              {archivos.length === 0 ? (
+                                <div style={{ fontSize:12, color:"#94A3B8" }}>Este material no tiene archivos. Tocá "Editar" para agregar.</div>
+                              ) : <ListaArchivos archivos={archivos} onFoto={f => { const fotos = archivos.filter(esImagen); setVisor({ fotos, inicio: fotos.indexOf(f) }); }} />}
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -631,9 +690,9 @@ export function MaterialesModule({ sesion, entregas = [] }) {
 
       {/* MODAL: AGREGAR / EDITAR ITEM */}
       {showItemModal && (
-        <div onClick={e => e.target===e.currentTarget&&setShowItemModal(false)} className="modal-fondo"
+        <div onClick={e => e.target===e.currentTarget&&cerrarItemModal()} className="modal-fondo"
           style={{ position:"fixed", inset:0, background:"rgba(15,23,42,0.65)", zIndex:300, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
-          <CerrarConAtras onClose={() => setShowItemModal(false)} />
+          <CerrarConAtras onClose={cerrarItemModal} />
           <div className="modal-caja" style={{ background:"#fff", borderRadius:14, width:"100%", maxWidth:560, maxHeight:"90vh", overflowY:"auto", padding:24, boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
             <h3 style={{ fontFamily:"'Sora', sans-serif", fontSize:16, fontWeight:700, color:"#1A2B4A", margin:"0 0 14px" }}>{editingItem ? "Editar material" : "Agregar material"}</h3>
             {/* Un material nuevo siempre entra como "Falta pedir": quien controla el stock del pañol lo marca después como "En stock" si ya está */}
@@ -675,10 +734,26 @@ export function MaterialesModule({ sesion, entregas = [] }) {
                 </div>
               ))}
             </div>
+            {/* Archivos del material (PDF, fotos, planos, planillas...) */}
+            <div style={{ marginTop:16 }}>
+              <label style={{ display:"block", fontSize:12, fontWeight:600, color:"#475569", marginBottom:5 }}>Archivos</label>
+              <div onClick={() => !subiendoArch && archRef.current?.click()}
+                onDragOver={e => e.preventDefault()}
+                onDrop={e => { e.preventDefault(); if (!subiendoArch) subirArchivosItem([...e.dataTransfer.files]); }}
+                style={{ border:"2px dashed #CBD5E1", borderRadius:10, padding:"14px 12px", textAlign:"center", cursor: subiendoArch ? "wait" : "pointer", background:"#F8FAFC" }}>
+                <div style={{ fontSize:13, fontWeight:600, color:"#1A2B4A" }}>{subiendoArch ? <><Icono n="reloj_arena" /> Subiendo...</> : <><Icono n="clip" /> Adjuntar archivos</>}</div>
+                <div style={{ fontSize:11, color:"#94A3B8", marginTop:2 }}>PDF, fotos (JPG/PNG), planos, Excel... Podés elegir varios.</div>
+                <input ref={archRef} type="file" multiple style={{ display:"none" }}
+                  onChange={e => { subirArchivosItem([...(e.target.files || [])]); e.target.value = ""; }} />
+              </div>
+              {(itemData.archivos || []).length > 0 && (
+                <div style={{ marginTop:8 }}><ListaArchivos archivos={itemData.archivos} onQuitar={quitarArchivoItem} /></div>
+              )}
+            </div>
             <div style={{ display:"flex", gap:10, marginTop:20 }}>
-              <button onClick={() => { setShowItemModal(false); setEditingItem(null); }} style={{ flex:1, padding:"10px", border:"1px solid #E2E8F0", borderRadius:8, background:"#F8FAFC", color:"#64748B", cursor:"pointer", fontSize:13 }}>Cancelar</button>
-              <button onClick={guardarItem} disabled={saving}
-                style={{ flex:1, padding:"10px", border:"none", borderRadius:8, background: saving?"#94A3B8":"#1A2B4A", color:"#fff", cursor: saving?"not-allowed":"pointer", fontSize:13, fontWeight:600 }}>{saving?"Guardando...":editingItem?"Actualizar":"Agregar"}</button>
+              <button onClick={cerrarItemModal} disabled={subiendoArch} style={{ flex:1, padding:"10px", border:"1px solid #E2E8F0", borderRadius:8, background:"#F8FAFC", color:"#64748B", cursor: subiendoArch ? "not-allowed" : "pointer", fontSize:13 }}>Cancelar</button>
+              <button onClick={guardarItem} disabled={saving || subiendoArch}
+                style={{ flex:1, padding:"10px", border:"none", borderRadius:8, background: saving || subiendoArch?"#94A3B8":"#1A2B4A", color:"#fff", cursor: saving || subiendoArch?"not-allowed":"pointer", fontSize:13, fontWeight:600 }}>{saving?"Guardando...":subiendoArch?"Subiendo archivos...":editingItem?"Actualizar":"Agregar"}</button>
             </div>
           </div>
         </div>
@@ -706,6 +781,45 @@ export function MaterialesModule({ sesion, entregas = [] }) {
       {showNuevaObra && <ModalElegirEntrega titulo="Vincular una entrega a Materiales" color="#0F766E"
         entregas={obras.filter(e => !listasTodas.some(l => l.obra_id === e.id))}
         onClose={() => setShowNuevaObra(false)} onElegir={crearListaEntrega} />}
+
+      {visor && <VisorFotos fotos={visor.fotos} inicio={visor.inicio} onCerrar={() => setVisor(null)} />}
+    </div>
+  );
+}
+
+// Lista de archivos de un material: fotos en miniatura (se abren en grande) y el resto con "Ver" y "Descargar".
+// Con onQuitar (en el formulario) cada uno tiene una cruz para sacarlo.
+function ListaArchivos({ archivos, onFoto, onQuitar }) {
+  // Las URLs públicas de Supabase aceptan ?download= para bajar el archivo con su nombre
+  const urlDescarga = f => `${f.url}?download=${encodeURIComponent(f.name || "archivo")}`;
+  const link = { fontSize:11, color:"#2563EB", textDecoration:"none", fontWeight:600, whiteSpace:"nowrap" };
+  return (
+    <div style={{ border:"1px solid #E2E8F0", borderRadius:10, overflow:"hidden", background:"#fff" }}>
+      {archivos.map((f, i) => {
+        const img = esImagen(f);
+        return (
+          <div key={f.path || f.url} style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 10px", borderBottom: i < archivos.length - 1 ? "1px solid #F1F5F9" : "none" }}>
+            {img ? (
+              <img src={f.url} alt={f.name} onClick={() => onFoto ? onFoto(f) : window.open(f.url, "_blank", "noopener")}
+                style={{ width:44, height:44, objectFit:"cover", borderRadius:6, border:"1px solid #E2E8F0", cursor:"pointer", flexShrink:0 }} />
+            ) : (
+              <div style={{ width:44, height:44, borderRadius:6, background:"#F1F5F9", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+                <Icono n={extArchivo(f.name) === "pdf" ? "documento" : ["xls","xlsx","xlsm","csv","ods"].includes(extArchivo(f.name)) ? "grafico" : "archivo"} tam={20} color="#64748B" />
+              </div>
+            )}
+            <div style={{ flex:1, minWidth:0 }}>
+              <div style={{ fontSize:13, fontWeight:500, color:"#1A2B4A", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{f.name}</div>
+              {f.size ? <div style={{ fontSize:11, color:"#94A3B8" }}>{fmtTam(f.size)}</div> : null}
+            </div>
+            {img && onFoto
+              ? <button onClick={() => onFoto(f)} style={{ ...link, background:"none", border:"none", cursor:"pointer", padding:0 }}>Ver</button>
+              : <a href={f.url} target="_blank" rel="noreferrer" style={link}>Ver</a>}
+            <a href={urlDescarga(f)} download={f.name} style={link}>Descargar</a>
+            {onQuitar && <button onClick={() => onQuitar(f.path)} title="Quitar" style={{ background:"none", border:"none", color:"#CBD5E1", cursor:"pointer", fontSize:16, padding:"0 2px" }}
+              onMouseEnter={e => e.currentTarget.style.color="#EF4444"} onMouseLeave={e => e.currentTarget.style.color="#CBD5E1"}><Icono n="cerrar" /></button>}
+          </div>
+        );
+      })}
     </div>
   );
 }
