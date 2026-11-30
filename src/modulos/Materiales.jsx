@@ -267,8 +267,8 @@ export function MaterialesModule({ sesion, entregas = [] }) {
     const nuevoId = editingItem ? null : uid();
     const datos = { ...itemData };
     if (!datos.stock_ref) delete datos.stock_ref;
-    // Si se eligió a mano el producto del pañol, el aviso de búsqueda ya no corre
-    if (datos.stock_ref) delete datos.stock_aviso;
+    // En stock, el aviso de búsqueda ya no corre
+    if (datos.estado === "stock") delete datos.stock_aviso;
     const ok = await guardarLista(selected.id, l => {
       const items = l.items || [];
       if (editingItem) {
@@ -279,7 +279,7 @@ export function MaterialesModule({ sesion, entregas = [] }) {
           if (!datos.stock_aviso) delete items[idx].stock_aviso;
         }
       } else {
-        items.push({ id: nuevoId, ...datos, estado: datos.stock_ref ? "stock" : "pendiente" });
+        items.push({ id: nuevoId, ...datos, estado: datos.stock_ref && datos.estado === "stock" ? "stock" : "pendiente" });
       }
       return { items };
     });
@@ -905,9 +905,16 @@ function PanolMaterial({ itemData, setItemData, nuevo, entregada }) {
   const disp = p => p.disponible + (ref?.codigo === p.codigo && enStock ? Number(ref.cantidad) || 0 : 0);
   const palabrasQ = sinAcentos(q.trim()).split(/\s+/).filter(Boolean);
   const filtrados = (productos || []).filter(p => palabrasQ.every(w => sinAcentos(`${p.nombre} ${p.codigo} ${p.marca} ${p.categoria}`).includes(w))).slice(0, 30);
+  // Elegir el producto lo vincula; solo queda "En stock" (y se reserva) si alcanza lo disponible
   function elegir(p) {
-    setItemData(d => ({ ...d, estado: "stock", stock_aviso: undefined,
-      stock_ref: { codigo: p.codigo, nombre: p.nombre, unidad: p.unidad || "", cantidad: cantMaterial || Number(d.stock_ref?.cantidad) || 1, auto: false, fecha: new Date().toISOString() } }));
+    setItemData(d => {
+      const cant = cantMaterial || Number(d.stock_ref?.cantidad) || 1;
+      const hay = p.disponible + (d.stock_ref?.codigo === p.codigo && d.estado === "stock" ? Number(d.stock_ref.cantidad) || 0 : 0);
+      const ref = { codigo: p.codigo, nombre: p.nombre, unidad: p.unidad || "", cantidad: cant, auto: false, fecha: new Date().toISOString() };
+      if (hay >= cant) return { ...d, estado: "stock", stock_ref: ref, stock_aviso: undefined };
+      return { ...d, estado: d.estado === "stock" || !d.estado ? "pendiente" : d.estado, stock_ref: ref,
+        stock_aviso: hay > 0 ? `En el pañol hay ${hay} de "${p.nombre}" disponibles (hacen falta ${cant}).` : `"${p.nombre}" no tiene stock disponible en el pañol${p.stock > 0 ? " (lo que hay está reservado para otras obras)" : ""}.` };
+    });
     setEligiendo(false); setQ("");
   }
   function quitar() { setItemData(d => ({ ...d, stock_ref: null, estado: d.estado === "stock" ? "pendiente" : d.estado })); }
@@ -933,6 +940,10 @@ function PanolMaterial({ itemData, setItemData, nuevo, entregada }) {
             {ref.unidad || ""}
           </label>
           <button type="button" style={btn} onClick={() => setEligiendo(v => !v)}>Cambiar</button>
+          {!enStock && itemData.stock_aviso && <div style={{ flexBasis:"100%", fontSize:12, color:"#92400E" }}>{itemData.stock_aviso} Queda en "Falta pedir"; se reserva solo cuando haya (botón "Revisar en pañol").</div>}
+          {enStock && prodActual && disp(prodActual) < (Number(ref.cantidad) || 0) && (
+            <div style={{ flexBasis:"100%", fontSize:12, color:"#DC2626" }}>Ojo: en el pañol hay solo {Math.max(0, disp(prodActual))} disponibles. Si lo dejás "En stock" se reserva igual y el pañol queda en negativo; si no está, marcá "Hay que pedirlo".</div>
+          )}
           <button type="button" style={{ ...btn, color:"#DC2626", borderColor:"#FECACA" }} onClick={quitar}>Quitar</button>
         </div>
       ) : (

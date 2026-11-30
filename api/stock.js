@@ -1,7 +1,7 @@
 // Pañol (StockScanner) desde MaderoGest. Ver _stock.js.
 //   GET  /api/stock?accion=productos                       → inventario con reservado y disponible
 //   POST /api/stock { accion: "contrastar", lista_id, item_ids? }
-//        Busca en el pañol los materiales "Falta pedir" sin producto vinculado (o los item_ids indicados),
+//        Busca en el pañol los materiales "Falta pedir" (o los item_ids indicados),
 //        marca "En stock" y reserva los que alcanzan; a los demás les deja un aviso. Después concilia.
 //   POST /api/stock { accion: "conciliar" }                → manda reservas y entregas al pañol
 import { adminClient, getCaller, httpError, readJson, sendError } from "./_lib.js";
@@ -30,7 +30,8 @@ export default async function handler(req, res) {
     if (body.accion === "contrastar") {
       if (!body.lista_id) throw httpError(400, "Falta la lista.");
       const pedidos = Array.isArray(body.item_ids) ? new Set(body.item_ids.map(String)) : null;
-      const elegible = it => (!it.estado || it.estado === "pendiente") && !it.stock_ref?.codigo && (!pedidos || pedidos.has(String(it.id)));
+      // "Falta pedir" (vinculados o no): los vinculados se revisan contra su producto
+      const elegible = it => (!it.estado || it.estado === "pendiente") && (!pedidos || pedidos.has(String(it.id)));
 
       const { data: lista, error } = await db.from("materiales").select("id, items").eq("id", body.lista_id).single();
       if (error || !lista) throw httpError(404, "La lista de materiales ya no existe.");
@@ -47,7 +48,7 @@ export default async function handler(req, res) {
         const items = (fresca.items || []).map(it => {
           const c = cambios.get(String(it.id));
           if (!c || !elegible(it)) return it;
-          if (c.stock_ref) reservados++; else if (c.stock_aviso) avisos++;
+          if (c.estado === "stock") reservados++; else if (c.stock_aviso) avisos++;
           const nuevo = { ...it, ...c };
           if (!nuevo.stock_ref) delete nuevo.stock_ref;
           if (!nuevo.stock_aviso) delete nuevo.stock_aviso;

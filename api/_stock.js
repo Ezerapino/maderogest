@@ -40,7 +40,7 @@ export async function leerPanol(st, excluirMaterialIds = new Set()) {
 const VACIAS = new Set(["de","del","la","el","las","los","para","con","sin","en","y","o","por","a","al","un","una","unos","unas","x","mm","cm","mts","mt","m","u","un","unid","unidad","unidades","tipo","color","marca"]);
 export function normalizar(s) {
   return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
-    .replace(/(\d)[.,](\d)/g, "$1_$2").replace(/(\d)\s*(mm|cm|mts|mt|m)\b/g, "$1 ").replace(/[^a-z0-9_ñ]+/g, " ").trim();
+    .replace(/(\d)[.,](\d)/g, "$1_$2").replace(/(\d)\s*(?:m{1,3}|cm|mts?)(?![a-z])/g, "$1 ").replace(/[^a-z0-9_ñ]+/g, " ").trim();
 }
 // Singular aproximado: "bisagras" → "bisagra", "rieles" → "riel", "placas" → "placa"
 function raiz(w) {
@@ -76,8 +76,23 @@ function parecidas(a, b) {
   return distancia(a, b) <= (corta >= 7 ? 2 : 1);
 }
 
+// Peso de cada palabra según el inventario: las que están en muchos productos ("melamina", "s/aglo",
+// "faplac") pesan poco; las que distinguen ("everest", "tundra", "hafele") pesan mucho.
+const pesosCache = new WeakMap();
+function pesosDe(productos) {
+  let pesos = pesosCache.get(productos);
+  if (!pesos) {
+    const df = new Map();
+    for (const p of productos) for (const w of new Set(palabras(`${p.nombre} ${p.marca || ""}`))) df.set(w, (df.get(w) || 0) + 1);
+    const n = productos.length;
+    pesos = w => Math.log(1 + n / (df.get(w) || 1)) ** 2;
+    pesosCache.set(productos, pesos);
+  }
+  return pesos;
+}
+
 // Puntaje 0..1 entre un material y un producto del pañol
-export function puntaje(material, producto) {
+export function puntaje(material, producto, peso = () => 1) {
   const base = palabras(material.nombre);
   const extra = palabras([material.color, material.marca, material.espesor].filter(Boolean).join(" ")).filter(w => !base.includes(w));
   const prod = palabras(`${producto.nombre} ${producto.marca || ""}`);
@@ -86,18 +101,23 @@ export function puntaje(material, producto) {
   const numM = [...base, ...extra].filter(esNumero), numP = prod.filter(esNumero);
   if (numM.length && numP.length && !numM.some(n => numP.includes(n))) return 0;
   const usadas = new Set();
-  let hitsBase = 0, hitsExtra = 0, hayPalabra = false;
+  let hitsBase = 0, pesoBase = 0, hitsExtra = 0, hayPalabra = false;
   for (const w of base) {
-    const j = prod.findIndex((p, k) => !usadas.has(k) && parecidas(w, p));
-    if (j >= 0) { usadas.add(j); hitsBase++; if (!esNumero(w) && w.length >= 4) hayPalabra = true; }
+    pesoBase += peso(w);
+    // primero la palabra igual; si no, la parecida
+    let j = prod.findIndex((p, k) => !usadas.has(k) && p === w);
+    if (j < 0) j = prod.findIndex((p, k) => !usadas.has(k) && parecidas(w, p));
+    if (j >= 0) { usadas.add(j); hitsBase += peso(w); if (!esNumero(w) && w.length >= 4) hayPalabra = true; }
   }
   if (!hayPalabra) return 0;
   for (const w of extra) {
     const j = prod.findIndex((p, k) => !usadas.has(k) && parecidas(w, p));
     if (j >= 0) { usadas.add(j); hitsExtra++; }
   }
-  const cubreMaterial = hitsBase / base.length;
-  const cubreProducto = usadas.size / prod.length;
+  const cubreMaterial = hitsBase / pesoBase;
+  if (cubreMaterial < 0.5) return 0;   // tiene que coincidir al menos la mitad de lo que se escribió
+  const pesoProd = prod.reduce((a, w) => a + peso(w), 0);
+  const cubreProducto = [...usadas].reduce((a, k) => a + peso(prod[k]), 0) / pesoProd;
   const bonus = extra.length ? 0.1 * (hitsExtra / extra.length) : 0;
   return Math.min(1, 0.55 * cubreMaterial + 0.45 * cubreProducto + bonus);
 }
@@ -107,9 +127,12 @@ const UMBRAL_SUGERIR = 0.4;           // a partir de acá se ofrece como posible
 const MARGEN = 0.12;                  // el segundo mejor tiene que quedar bastante atrás
 
 export function buscarEnPanol(material, productos) {
-  const candidatos = productos.map(p => ({ p, s: puntaje(material, p) })).filter(x => x.s >= UMBRAL_SUGERIR).sort((a, b) => b.s - a.s);
+  const peso = pesosDe(productos);
+  const candidatos = productos.map(p => ({ p, s: puntaje(material, p, peso) })).filter(x => x.s >= UMBRAL_SUGERIR).sort((a, b) => b.s - a.s);
   const [mejor, segundo] = candidatos;
-  const seguro = !!mejor && mejor.s >= UMBRAL_SEGURO && (!segundo || mejor.s - segundo.s >= MARGEN);
+  // Seguro: bastante mejor que el segundo, o coincide palabra por palabra y el segundo no
+  const perfecto = x => x && x.s >= 0.999;
+  const seguro = !!mejor && mejor.s >= UMBRAL_SEGURO && (!segundo || mejor.s - segundo.s >= MARGEN || (perfecto(mejor) && !perfecto(segundo)));
   return { seguro, mejor: mejor?.p || null, candidatos: candidatos.slice(0, 4).map(x => x.p) };
 }
 
@@ -126,29 +149,41 @@ function unidadNorm(u) {
   for (const [k, vs] of Object.entries(UNIDADES)) if (vs.includes(s)) return k;
   return s;
 }
+// En el pañol casi todo está en "Unidades" (una placa, un par, una caja = 1): eso es compatible con
+// cualquier unidad que se cuente por piezas. Solo no coinciden las medidas (m², metros, kg, litros).
+const POR_PIEZA = new Set(["u", "placa", "par", "set", "caja", "tira"]);
 export function unidadesCompatibles(a, b) {
   const x = unidadNorm(a), y = unidadNorm(b);
-  return !x || !y || x === y;
+  if (!x || !y || x === y) return true;
+  return (x === "u" && POR_PIEZA.has(y)) || (y === "u" && POR_PIEZA.has(x));
 }
 const fmt = n => Number.isInteger(n) ? String(n) : String(n).replace(".", ",");
 
 // Decide qué hacer con un material. disponibles: Map codigo → disponible (se va descontando).
 // Devuelve los campos a cambiar en el material.
+// Si el material ya tiene producto vinculado (elegido a mano o encontrado antes), se usa ese.
+// Cuando el producto se identifica pero no alcanza, queda vinculado y en "Falta pedir" con el aviso:
+// al revisar de nuevo (cuando entra mercadería) se reserva solo.
 export function decidir(material, productos, disponibles) {
-  const { seguro, mejor, candidatos } = buscarEnPanol(material, productos);
+  const vinculado = material.stock_ref?.codigo ? productos.find(p => p.codigo === material.stock_ref.codigo) : null;
+  const { seguro, mejor, candidatos } = vinculado ? { seguro: true, mejor: vinculado, candidatos: [vinculado] } : buscarEnPanol(material, productos);
   const sinRef = { stock_ref: null };
   if (!mejor) return { ...sinRef, stock_aviso: null };
   const listar = cs => cs.map(p => `${p.nombre} (${fmt(Math.max(0, disponibles.get(p.codigo) ?? p.disponible))} disp.)`).join(" · ");
-  if (!seguro) return { ...sinRef, stock_aviso: `¿Es alguno de estos del pañol? ${listar(candidatos)}. Elegilo en "Editar" para reservarlo.` };
+  if (!seguro) return { ...sinRef, stock_aviso: `¿Es alguno de estos del pañol? ${listar(candidatos)}. Elegilo en "Editar".` };
   const disp = disponibles.get(mejor.codigo) ?? mejor.disponible;
-  if (!unidadesCompatibles(material.unidad, mejor.unidad))
-    return { ...sinRef, stock_aviso: `En el pañol está "${mejor.nombre}" (${fmt(Math.max(0, disp))} ${mejor.unidad || ""} disp.), pero en otra unidad. Si corresponde, vinculalo en "Editar".` };
-  const cant = cantidadDe(material.cantidad);
-  if (!cant) return { ...sinRef, stock_aviso: `En el pañol hay "${mejor.nombre}" (${fmt(Math.max(0, disp))} disp.). Cargá la cantidad para que se reserve.` };
-  const necesita = Math.ceil(cant);
-  if (disp < necesita) return { ...sinRef, stock_aviso: disp > 0 ? `En el pañol hay ${fmt(disp)} de "${mejor.nombre}" disponibles (hacen falta ${fmt(necesita)}).` : `"${mejor.nombre}" está en el pañol pero sin stock disponible (lo que hay está reservado para otras obras o se terminó).` };
+  if (!vinculado && !unidadesCompatibles(material.unidad, mejor.unidad))
+    return { ...sinRef, stock_aviso: `En el pañol está "${mejor.nombre}" (${fmt(Math.max(0, disp))} ${mejor.unidad || ""} disp.), pero en otra unidad. Si corresponde, elegilo en "Editar".` };
+  const cant = (vinculado && Number(material.stock_ref.cantidad)) || cantidadDe(material.cantidad);
+  const necesita = cant ? Math.ceil(cant) : null;
+  const ref = { codigo: mejor.codigo, nombre: mejor.nombre, unidad: mejor.unidad || "", cantidad: necesita,
+    auto: vinculado ? !!material.stock_ref.auto : true, fecha: vinculado ? material.stock_ref.fecha : new Date().toISOString() };
+  if (!necesita) return { stock_ref: ref, stock_aviso: `En el pañol hay "${mejor.nombre}" (${fmt(Math.max(0, disp))} disp.). Cargá la cantidad para que se reserve.` };
+  if (disp < necesita) return { stock_ref: ref, stock_aviso: disp > 0
+    ? `En el pañol hay ${fmt(disp)} de "${mejor.nombre}" disponibles (hacen falta ${fmt(necesita)}).`
+    : `"${mejor.nombre}" no tiene stock disponible en el pañol${mejor.stock > 0 ? " (lo que hay está reservado para otras obras)" : ""}.` };
   disponibles.set(mejor.codigo, disp - necesita);
-  return { estado: "stock", stock_ref: { codigo: mejor.codigo, nombre: mejor.nombre, unidad: mejor.unidad || "", cantidad: necesita, auto: true, fecha: new Date().toISOString() }, stock_aviso: null };
+  return { estado: "stock", stock_ref: ref, stock_aviso: null };
 }
 
 // ─── Conciliación MaderoGest → StockScanner ───────────────────────────────────
