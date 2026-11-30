@@ -7,13 +7,14 @@ import { fmtDateAixa, fmtDateTimeAixa, fmtDurAixa } from "../lib/formato.js";
 import { generarInformeCierre, ofrecerInformeCierre } from "../lib/pdf.js";
 import { cambioEstacion, camposEstacion, daysDelayedAixa, etapaActual, isDelayedAixa, mkStations, obraProgressAixa } from "../lib/produccion.js";
 import { CerrarConAtras } from "../lib/atras.js";
+import { ModalEtiquetas } from "../components/ModalEtiquetas.jsx";
 import { Icono } from "../components/Icono.jsx";
 import { useVista } from "../lib/vista.js";
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // AVANCE DE OBRA MODULE (Aixaobra)
 // ═══════════════════════════════════════════════════════════════════════════════
-export function AvanceModule({ sesion, entregas = [], riesgos = {} }) {
+export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null }) {
   const [aixaObrasTodas, setAixaObras] = useState([]);
   const [showElegirEntrega, setShowElegirEntrega] = useState(false);
   const { activas, archivadas, existentes } = vinculoEntregas(entregas);
@@ -34,6 +35,7 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {} }) {
   const [editingClarif, setEditingClarif] = useState(null);
   const [newStationName, setNewStationName] = useState("");
   const [vista, setVista] = useVista("produccion");
+  const [etiquetasDe, setEtiquetasDe] = useState(null);   // obra de la que se imprimen las etiquetas
 
   const isAdmin = sesion.rol === "admin";
   const canManageStations = isAdmin || sesion.rol === "operario";
@@ -54,6 +56,19 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {} }) {
     try { const obs = await getAixaObras(); setAixaObras(obs || []); }
     catch (e) { console.error("Error recargando Avance de Producción:", e); avisar("No se pudieron recargar las obras de Avance de Producción.", { tipo: "error" }); }
   }
+
+  // Escaneo con la pistola del taller: se abre esa obra en sus estaciones, ya actualizada
+  const [abrirVisto, setAbrirVisto] = useState(null);
+  if (abrir && abrir !== abrirVisto) {
+    setAbrirVisto(abrir);
+    setShowStationModal(false); setShowObraModal(false); setShowClarifModal(false);
+    setSelectedObra(abrir.id); setSection("stations");
+  }
+  useEffect(() => {
+    if (!abrir) return;
+    getAixaObras().then(obs => setAixaObras(obs || [])).catch(e => console.error("Error recargando Avance de Producción:", e));
+  }, [abrir]);
+
 
   const obra = selectedObra ? aixaObras.find(o => o.id === selectedObra) : null;
 
@@ -220,6 +235,10 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {} }) {
           <div style={{ display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
             <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:20, fontWeight:700, color:"#1A2B4A", margin:0 }}>{obra.name}</h2>
             <BotonFicha entrega={entregas.find(e => e.id === obra.obra_id)} />
+            <button onClick={() => setEtiquetasDe(obra)} title="Etiquetas de 62 × 100 mm con los códigos de barras de INICIO y FIN de cada estación, para la pistola del taller"
+              style={{ padding:"6px 14px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#1A2B4A", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:"'Inter', sans-serif", display:"flex", alignItems:"center", gap:4 }}>
+              <Icono n="imprimir" /> Etiquetas (códigos)
+            </button>
             {pct === 100 && (
               <button onClick={() => generarInformeCierre(obra)}
                 style={{ padding:"6px 16px", background:"#2563EB", border:"none", borderRadius:8, color:"#ffffff", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:"'Inter', sans-serif", display:"flex", alignItems:"center", gap:4 }}>
@@ -384,6 +403,8 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {} }) {
               ))}
           </div>
         )}
+
+        {etiquetasDe && <ModalEtiquetas obra={etiquetasDe} onClose={() => setEtiquetasDe(null)} />}
 
         {/* Station Modal */}
         {showStationModal && editingStation !== null && (() => {

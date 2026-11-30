@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Avisos } from "./components/Avisos.jsx";
+import { EscanerTaller } from "./components/EscanerTaller.jsx";
 import { Icono } from "./components/Icono.jsx";
 import { Login } from "./components/Login.jsx";
 import { cerrarSesion, getMantenimientoPendientes, getMateriales, getProduccionResumen, getObras, getProyectos, getSesion, patchEntregas, sincronizarPanol, supabase, upsertProyecto, vinculoEntregas } from "./lib/datos.js";
@@ -31,6 +32,7 @@ function Aplicacion() {
   const ruta = useRuta();
   const [showUsuarios, setShowUsuarios] = useState(false);
   const [showWA, setShowWA] = useState(false);
+  const [abrirProduccion, setAbrirProduccion] = useState(null);   // obra a abrir en Producción (pistola del taller)
 
   async function recargarObras() {
     try {
@@ -210,12 +212,15 @@ function Aplicacion() {
       <main className="app-main" style={{ maxWidth:1200, margin:"0 auto", padding:"28px 24px 100px" }}>
         {activeTab === "entregas" && <EntregasModule sesion={sesion} riesgos={riesgos} obras={obras} proyectos={proyectos} recargarObras={recargarObras} />}
         {activeTab === "aceptadas" && <ObrasAceptadasModule sesion={sesion} proyectos={proyectos} recargarObras={recargarObras} />}
-        {activeTab === "avance" && canSeeAvanceProduccion && <AvanceModule sesion={sesion} entregas={obras} riesgos={riesgos} />}
+        {activeTab === "avance" && canSeeAvanceProduccion && <AvanceModule sesion={sesion} entregas={obras} riesgos={riesgos} abrir={abrirProduccion} />}
         {activeTab === "avance_obra" && canSeeAvanceObra && <AvanceObraModule sesion={sesion} entregas={obras} />}
         {activeTab === "materiales" && canSeeMateriales && <MaterialesModule sesion={sesion} entregas={obras} />}
         {activeTab === "mantenimiento" && canSeeMantenimiento && <MantenimientoModule sesion={sesion} />}
         {activeTab === "historial" && canSeeHistorial && <HistorialModule />}
       </main>
+
+      {/* Pistola de códigos de barras: registra la estación y abre la obra en Producción */}
+      {canSeeAvanceProduccion && <EscanerTaller sesion={sesion} onAbrir={id => { setAbrirProduccion({ id, vez: Date.now() }); setActiveTab("avance"); }} />}
 
       {/* MODALES GLOBALES */}
       {showUsuarios && isAdmin && <GestionUsuarios onClose={() => setShowUsuarios(false)} />}

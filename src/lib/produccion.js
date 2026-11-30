@@ -1,6 +1,6 @@
 // Estaciones de producción y estado de cada entrega
 import { avisar } from "./avisos.js";
-import { calcDurMinAixa, diasRestantes, fmtDurAixa, getStatus } from "./formato.js";
+import { calcDurMinAixa, diasRestantes, fmtDurAixa, getStatus, hoyLocal, sinAcentos } from "./formato.js";
 
 export const ESTADO_LABELS = { pendiente: "Pendiente", en_proceso: "En proceso", terminado: "Terminado" };
 export const STATUS_META = {
@@ -34,6 +34,18 @@ export function camposEstacion(s) {
   ];
 }
 
+// Al terminar "Armado y embalado", "Listo para entregar" queda completada sola (con la misma fecha y hora).
+// Devuelve cómo estaba "Listo para entregar" antes (para poder deshacerlo), o null si no cambió nada.
+const nombreEs = (s, nombre) => sinAcentos(s?.name || "").trim() === nombre;
+export function completarListoParaEntregar(stations, s, fecha, hora) {
+  if (!nombreEs(s, "armado y embalado") || s.status !== "done") return null;
+  const listo = stations.find(x => nombreEs(x, "listo para entregar"));
+  if (!listo || listo.status === "done") return null;
+  const antes = JSON.parse(JSON.stringify(listo));
+  listo.status = "done"; listo.end_date = fecha || null; listo.end_time = hora || null;
+  return antes;
+}
+
 // Aplica el cambio de una estación sobre la fila recién leída de avance_obras
 export function cambioEstacion(o, nombre, idx, { status, start_date, end_date, start_time, end_time, duration_min, operario, note }, sesion) {
   const stations = o.stations || [];
@@ -47,6 +59,8 @@ export function cambioEstacion(o, nombre, idx, { status, start_date, end_date, s
   s.duration_manual = duration_min !== "" && duration_min != null;
   s.duration_min = s.duration_manual ? Math.max(0, Math.round(Number(duration_min))) : calcDurMinAixa(s.start_date, s.end_date, s.start_time, s.end_time);
   const hist = o.history || [];
+  if (old !== "done" && completarListoParaEntregar(stations, s, s.end_date || hoyLocal(), s.end_time))
+    hist.unshift({ user: sesion.nombre, role: sesion.rol, action: `Estación "Listo para entregar" completada sola al terminar "${s.name}"`, time: new Date().toISOString() });
   hist.unshift({ user: sesion.nombre, role: sesion.rol, action: `Estación "${s.name}": "${old}" → "${status}"${s.operario ? ' · Operario: '+s.operario : ''}${s.duration_min != null ? ' · '+fmtDurAixa(s.duration_min) : ''}${note ? ' — '+note : ''}`, time: new Date().toISOString() });
   return { stations, history: hist };
 }

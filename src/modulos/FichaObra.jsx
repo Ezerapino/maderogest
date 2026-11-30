@@ -8,6 +8,7 @@ import { ESTADOS_MAT, MATERIAL_ESTADOS, UNIDADES, detalleFaltante, resumenMateri
 import { generarPDF, ofrecerInformeCierre } from "../lib/pdf.js";
 import { ESTACION_COLORES, SC_ENTREGA, cambioEstacion, camposEstacion, estadoEntrega, mkStations, normalizarMuebles, obraProgressAixa } from "../lib/produccion.js";
 import { ModalDiaAvance } from "./AvanceObra.jsx";
+import { ModalEtiquetas } from "../components/ModalEtiquetas.jsx";
 import { Icono } from "../components/Icono.jsx";
 import { VisorFotos } from "../components/VisorFotos.jsx";
 import { esImagenAceptada, getFileIconAceptada } from "../lib/aceptadas.js";
@@ -27,6 +28,7 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
   const [editando, setEditando] = useState(null); // { tipo: "estacion" | "item" | "dia", ... }
   const [ocupado, setOcupado] = useState(false);
   const [visor, setVisor] = useState(null);   // { fotos, inicio }
+  const [etiquetasDe, setEtiquetasDe] = useState(null);   // registro de producción del que se imprimen las etiquetas
   const ids = entregas.map(e => e.id);
   // Si cambia la fecha o el estado de una entrega, las otras pestañas también cambian: se vuelve a leer
   const clave = entregas.map(e => `${e.id}:${e.editado_en || ""}:${e.estado}`).join(",");
@@ -266,7 +268,7 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
         const prod = de(datos.produccion, e);
         return (
           <div key={e.id} style={tarjeta}>
-            {encabezadoEntrega(e)}
+            {encabezadoEntrega(e, prod && <button onClick={() => setEtiquetasDe(prod)} title="Etiquetas de 62 × 100 mm con los códigos de barras de INICIO y FIN de cada estación, para la pistola del taller" style={botonAgregar}><Icono n="imprimir" /> Etiquetas</button>)}
             {!prod ? <>{vacio("Sin registro en Avance de Producción.")}{botonCrear("produccion", e, "+ Agregar a Avance de Producción")}</> : (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                 {(prod.stations || []).map((s, i) => {
@@ -400,6 +402,7 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
       })())}
 
       {visor && <VisorFotos fotos={visor.fotos} inicio={visor.inicio} onCerrar={() => setVisor(null)} />}
+      {etiquetasDe && <ModalEtiquetas obra={etiquetasDe} onClose={() => setEtiquetasDe(null)} />}
 
       {editando?.tipo === "dia" && <ModalDiaAvance dia={editando.dia} onClose={() => setEditando(null)} onSave={form => guardarDia(editando, form)} />}
     </div>
