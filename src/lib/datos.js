@@ -487,3 +487,20 @@ export async function uploadArchivoImportacion(file, listaId) {
   if (!res.ok) throw new Error(await res.text());
   return path;
 }
+
+// ─── PAÑOL (StockScanner) ─────────────────────────────────────────────────────
+// Inventario del pañol con reservado y disponible. { configurado, productos }
+export async function getProductosPanol() { return apiFetch("/api/stock?accion=productos"); }
+// Busca en el pañol los materiales "Falta pedir" de una lista (o solo item_ids) y reserva los que alcanzan
+export async function contrastarConPanol(listaId, itemIds = null) {
+  return apiFetch("/api/stock", { method: "POST", body: JSON.stringify({ accion: "contrastar", lista_id: listaId, ...(itemIds ? { item_ids: itemIds } : {}) }) });
+}
+// Pone al día las reservas del pañol (y descuenta lo entregado). Se agrupan los pedidos seguidos.
+let timerPanol = null;
+export function sincronizarPanol() {
+  clearTimeout(timerPanol);
+  timerPanol = setTimeout(() => {
+    apiFetch("/api/stock", { method: "POST", body: JSON.stringify({ accion: "conciliar" }) })
+      .catch(e => console.warn("No se pudo actualizar el pañol:", e.message));
+  }, 1500);
+}

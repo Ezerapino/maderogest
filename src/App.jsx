@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Avisos } from "./components/Avisos.jsx";
 import { Icono } from "./components/Icono.jsx";
 import { Login } from "./components/Login.jsx";
-import { cerrarSesion, getMantenimientoPendientes, getMateriales, getProduccionResumen, getObras, getProyectos, getSesion, patchEntregas, supabase, upsertProyecto, vinculoEntregas } from "./lib/datos.js";
+import { cerrarSesion, getMantenimientoPendientes, getMateriales, getProduccionResumen, getObras, getProyectos, getSesion, patchEntregas, sincronizarPanol, supabase, upsertProyecto, vinculoEntregas } from "./lib/datos.js";
 import { LOGO_AIXA, diasRestantes, uid } from "./lib/formato.js";
 import { EMAIL_HISTORIAL } from "./lib/historial.js";
 import { DIAS_ALERTA_MANTENIMIENTO, puedeVerMantenimiento, tareaAtrasada } from "./lib/mantenimiento.js";
@@ -62,6 +62,16 @@ function Aplicacion() {
     const { data: sub } = supabase.auth.onAuthStateChange((evento) => { if (evento === "SIGNED_OUT") setSesion(null); });
     return () => sub.subscription.unsubscribe();
   }, []);
+
+  // Pañol (StockScanner): cuando una entrega cambia de estado, se archiva, se restaura o se elimina,
+  // se ponen al día sus reservas (al marcarla entregada, lo reservado se descuenta del stock)
+  const firmaEntregas = useRef(null);
+  useEffect(() => {
+    if (!sesion || (!obras.length && firmaEntregas.current === null)) return;   // la primera carga solo toma la referencia
+    const firma = obras.map(o => `${o.id}:${o.estado}:${o.archivada ? 1 : 0}:${o.nombre}`).sort().join("|");
+    if (firmaEntregas.current !== null && firmaEntregas.current !== firma) sincronizarPanol();
+    firmaEntregas.current = firma;
+  }, [sesion, obras]);
 
   const [matAlertCount, setMatAlertCount] = useState(0);
   const [riesgos, setRiesgos] = useState({});   // { idEntrega: { texto, motivos } } entregas en riesgo

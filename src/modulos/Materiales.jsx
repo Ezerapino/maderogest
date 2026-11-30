@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { BotonFicha, ModalElegirEntrega, SelectorVista, TablaOrdenable, UltimoAviso } from "../components/comunes.jsx";
 import { avisar, confirmar } from "../lib/avisos.js";
-import { apiFetch, borrarCarpetaStorage, deleteFileAvance, deleteMaterialById, enviarAvisoAhora, getMateriales, getObrasAceptadas, insertMaterial, modificarFila, subirArchivo, uploadArchivoImportacion, vinculoEntregas } from "../lib/datos.js";
+import { apiFetch, borrarCarpetaStorage, contrastarConPanol, deleteFileAvance, deleteMaterialById, enviarAvisoAhora, getMateriales, getObrasAceptadas, getProductosPanol, insertMaterial, modificarFila, sincronizarPanol, subirArchivo, uploadArchivoImportacion, vinculoEntregas } from "../lib/datos.js";
 import { esImagenAceptada as esImagen, formatFileSizeAceptada as fmtTam } from "../lib/aceptadas.js";
 import { VisorFotos } from "../components/VisorFotos.jsx";
 import { diasHastaFecha, fmtDateAixa, sinAcentos, textoDiasEntrega, uid } from "../lib/formato.js";
@@ -185,6 +185,7 @@ export function MaterialesModule({ sesion, entregas = [] }) {
   const archRef = useRef(null);
   const [abierto, setAbierto] = useState(null); // material desplegado (muestra sus archivos)
   const [visor, setVisor] = useState(null);
+  const [contrastando, setContrastando] = useState(false);
   const isAdmin = sesion.rol === "admin";
   const puedeImportar = isAdmin || sesion.rol === "operario";
 
@@ -217,6 +218,7 @@ export function MaterialesModule({ sesion, entregas = [] }) {
       const upd = lista.find(x => x.id === id);
       if (upd) setSelected(upd);
       setSaving(false);
+      sincronizarPanol();   // reservas del pañol al día (estado, cantidad o producto cambiados, material quitado)
       return true;
     } catch (e) { avisar(`Error al guardar. ${e.message || ""}`, { tipo: "error" }); }
     setSaving(false);
@@ -262,13 +264,22 @@ export function MaterialesModule({ sesion, entregas = [] }) {
 
   async function guardarItem() {
     if (!itemData.nombre?.trim()) { avisar("Ingresá una descripción.", { tipo: "aviso" }); return; }
+    const nuevoId = editingItem ? null : uid();
+    const datos = { ...itemData };
+    if (!datos.stock_ref) delete datos.stock_ref;
+    // Si se eligió a mano el producto del pañol, el aviso de búsqueda ya no corre
+    if (datos.stock_ref) delete datos.stock_aviso;
     const ok = await guardarLista(selected.id, l => {
       const items = l.items || [];
       if (editingItem) {
         const idx = items.findIndex(i => i.id === editingItem);
-        if (idx >= 0) items[idx] = { ...items[idx], ...itemData };
+        if (idx >= 0) {
+          items[idx] = { ...items[idx], ...datos };
+          if (!datos.stock_ref) delete items[idx].stock_ref;
+          if (!datos.stock_aviso) delete items[idx].stock_aviso;
+        }
       } else {
-        items.push({ id: uid(), ...itemData, estado: "pendiente" });
+        items.push({ id: nuevoId, ...datos, estado: datos.stock_ref ? "stock" : "pendiente" });
       }
       return { items };
     });
@@ -279,6 +290,27 @@ export function MaterialesModule({ sesion, entregas = [] }) {
     quitadosModal.current = [];
     setShowItemModal(false);
     setEditingItem(null);
+    // Material nuevo sin producto elegido: se busca solo en el pañol
+    if (nuevoId && !datos.stock_ref) contrastar([nuevoId], false);
+  }
+
+  // Busca en el pañol (StockScanner) y reserva lo que alcanza. itemIds null = todos los "Falta pedir" sin vincular
+  async function contrastar(itemIds = null, avisarSiempre = true) {
+    const listaId = selected.id;
+    if (avisarSiempre) setContrastando(true);
+    try {
+      const r = await contrastarConPanol(listaId, itemIds);
+      if (!r.configurado) { if (avisarSiempre) avisar("El vínculo con el pañol (StockScanner) todavía no está configurado.", { tipo: "aviso" }); return; }
+      await recargarLista(listaId);
+      if (r.reservados) avisar(`${r.reservados} material${r.reservados !== 1 ? "es" : ""} en stock: quedó reservado en el pañol para esta obra.`, { tipo: "ok" });
+      else if (avisarSiempre) avisar(r.revisados ? `Nada para reservar.${r.avisos ? " Fijate los avisos en cada material." : ""}` : "No hay materiales \"Falta pedir\" sin revisar.", { tipo: "info" });
+    } catch (e) { avisar(`No se pudo revisar el pañol: ${e.message}`, { tipo: "error" }); }
+    finally { if (avisarSiempre) setContrastando(false); }
+  }
+  async function recargarLista(id) {
+    const lista = (await getMateriales()) || [];
+    setListas(lista);
+    setSelected(sel => sel?.id === id ? (lista.find(x => x.id === id) || sel) : sel);
   }
 
   async function eliminarItem(itemId) {
@@ -298,6 +330,7 @@ export function MaterialesModule({ sesion, entregas = [] }) {
     try {
       await deleteMaterialById(id);
       borrarCarpetaStorage(`materiales/${id}`).catch(() => {});
+      sincronizarPanol();   // lo reservado para esta obra se libera en el pañol
       setSelected(null);
       await recargar();
     } catch { avisar("Error al eliminar.", { tipo: "error" }); }
@@ -310,6 +343,7 @@ export function MaterialesModule({ sesion, entregas = [] }) {
 
   async function agregarItemsImportados(nuevos) {
     if (!await guardarLista(selected.id, l => ({ items: [...(l.items || []), ...nuevos] }))) throw new Error("No se pudo guardar");
+    contrastar(nuevos.map(n => n.id), false);
   }
 
   async function enviarResumenAhora() {
@@ -547,6 +581,10 @@ export function MaterialesModule({ sesion, entregas = [] }) {
                       style={{ padding:"7px 14px", background:"#0F766E", border:"none", borderRadius:8, color:"#fff", fontSize:12, fontWeight:600, cursor:"pointer" }}><Icono n="descargar" /> PDF</button>
                     {puedeImportar && <button onClick={() => setShowImportarIA(true)}
                       style={{ padding:"7px 14px", background:"#F5F3FF", border:"1px solid #DDD6FE", borderRadius:8, color:"#7C3AED", fontSize:12, fontWeight:600, cursor:"pointer" }}><Icono n="ia" /> Cargar con Claude</button>}
+                    <button onClick={() => contrastar()} disabled={contrastando} title="Busca en el inventario del pañol (StockScanner) los materiales que figuran como Falta pedir y reserva para esta obra los que hay"
+                      style={{ padding:"7px 12px", background:"#F5F3FF", border:"1px solid #DDD6FE", borderRadius:8, color:"#7C3AED", fontSize:12, fontWeight:600, cursor: contrastando ? "wait" : "pointer" }}>
+                      {contrastando ? "Revisando..." : <><Icono n="paquete" /> Revisar en pañol</>}
+                    </button>
                     <button onClick={() => abrirItemModal()}
                       style={{ padding:"7px 14px", background:"#1A2B4A", border:"none", borderRadius:8, color:"#fff", fontSize:12, fontWeight:600, cursor:"pointer" }}>+ Agregar</button>
                     {/* Los materiales de una entrega se archivan o eliminan desde Entregas */}
@@ -648,6 +686,15 @@ export function MaterialesModule({ sesion, entregas = [] }) {
                                 {archivos.length > 0 && <span style={{ color:"#0F766E", fontWeight:600 }}><Icono n="clip" /> {archivos.length} archivo{archivos.length !== 1 ? "s" : ""}</span>}
                               </div>
                               {it.notas && <div style={{ marginTop:6, fontSize:12, color:"#94A3B8", fontStyle:"italic" }}>"{it.notas}"</div>}
+                              {it.estado === "stock" && it.stock_ref?.codigo && (
+                                <div style={{ marginTop:6, fontSize:12, color: entrega?.estado === "terminado" ? "#059669" : "#7C3AED", fontWeight:600 }}>
+                                  <Icono n={entrega?.estado === "terminado" ? "checkCirculo" : "bloqueado"} /> {entrega?.estado === "terminado" ? "Descontado del pañol" : "Reservado en el pañol"}: {it.stock_ref.cantidad} {it.stock_ref.unidad || ""} · {it.stock_ref.nombre}
+                                  {it.stock_ref.auto && <span style={{ fontWeight:400, color:"#94A3B8" }}> (automático)</span>}
+                                </div>
+                              )}
+                              {it.stock_aviso && (!it.estado || it.estado === "pendiente") && (
+                                <div style={{ marginTop:6, fontSize:12, color:"#92400E", background:"#FFFBEB", border:"1px solid #FDE68A", borderRadius:6, padding:"4px 8px" }}><Icono n="paquete" /> {it.stock_aviso}</div>
+                              )}
                             </div>
                             <div onClick={e => e.stopPropagation()} style={{ display:"flex", flexDirection:"column", gap:6, alignItems:"flex-end", flexShrink:0, cursor:"default" }}>
                               <select value={it.estado||"pendiente"} onChange={e => cambiarEstadoItem(it.id, e.target.value)}
@@ -729,11 +776,19 @@ export function MaterialesModule({ sesion, entregas = [] }) {
                       {f.isObj ? f.opts.map(o=><option key={o.v} value={o.v}>{o.l}</option>) : f.opts.map(o=><option key={o} value={o}>{o}</option>)}
                     </select>
                   ) : (
-                    <input type={f.type} value={itemData[f.key]||""} onChange={e => setItemData(d=>({...d,[f.key]:e.target.value}))} style={siSm} placeholder={f.ph||""} />
+                    <input type={f.type} value={itemData[f.key]||""} style={siSm} placeholder={f.ph||""}
+                      onChange={e => { const v = e.target.value; setItemData(d => {
+                        const n = { ...d, [f.key]: v };
+                        // La cantidad a reservar sigue a la cantidad del material
+                        const cant = f.key === "cantidad" ? cantidadEntera(v) : 0;
+                        if (cant > 0 && d.stock_ref) n.stock_ref = { ...d.stock_ref, cantidad: cant };
+                        return n;
+                      }); }} />
                   )}
                 </div>
               ))}
             </div>
+            <PanolMaterial itemData={itemData} setItemData={setItemData} nuevo={!editingItem} entregada={entregaDeLista(selected, obras)?.estado === "terminado"} />
             {/* Archivos del material (PDF, fotos, planos, planillas...) */}
             <div style={{ marginTop:16 }}>
               <label style={{ display:"block", fontSize:12, fontWeight:600, color:"#475569", marginBottom:5 }}>Archivos</label>
@@ -820,6 +875,97 @@ function ListaArchivos({ archivos, onFoto, onQuitar }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+// "3", "2,5 m" → 3; vacío o sin número → 0
+function cantidadEntera(texto) {
+  const m = String(texto ?? "").replace(",", ".").match(/\d+(\.\d+)?/);
+  return m ? Math.ceil(Number(m[0])) : 0;
+}
+
+// Producto del pañol (StockScanner) vinculado al material: se reserva mientras esté "En stock"
+// y se descuenta del pañol cuando la entrega se marca entregada. Se puede elegir, cambiar o quitar a mano.
+function PanolMaterial({ itemData, setItemData, nuevo, entregada }) {
+  const [productos, setProductos] = useState(null);   // null = cargando
+  const [config, setConfig] = useState(true);
+  const [error, setError] = useState("");
+  const [eligiendo, setEligiendo] = useState(false);
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    getProductosPanol().then(r => { setConfig(r.configurado); setProductos(r.productos || []); })
+      .catch(e => { setError(e.message); setProductos([]); });
+  }, []);
+  if (!config) return null;
+  const ref = itemData.stock_ref;
+  const enStock = itemData.estado === "stock";
+  const cantMaterial = cantidadEntera(itemData.cantidad);
+  // Lo ya reservado para este mismo material no cuenta como ocupado
+  const disp = p => p.disponible + (ref?.codigo === p.codigo && enStock ? Number(ref.cantidad) || 0 : 0);
+  const palabrasQ = sinAcentos(q.trim()).split(/\s+/).filter(Boolean);
+  const filtrados = (productos || []).filter(p => palabrasQ.every(w => sinAcentos(`${p.nombre} ${p.codigo} ${p.marca} ${p.categoria}`).includes(w))).slice(0, 30);
+  function elegir(p) {
+    setItemData(d => ({ ...d, estado: "stock", stock_aviso: undefined,
+      stock_ref: { codigo: p.codigo, nombre: p.nombre, unidad: p.unidad || "", cantidad: cantMaterial || Number(d.stock_ref?.cantidad) || 1, auto: false, fecha: new Date().toISOString() } }));
+    setEligiendo(false); setQ("");
+  }
+  function quitar() { setItemData(d => ({ ...d, stock_ref: null, estado: d.estado === "stock" ? "pendiente" : d.estado })); }
+  const prodActual = ref && (productos || []).find(p => p.codigo === ref.codigo);
+  const btn = { padding:"5px 10px", borderRadius:6, border:"1px solid #DDD6FE", background:"#fff", color:"#7C3AED", fontSize:12, fontWeight:600, cursor:"pointer" };
+  return (
+    <div style={{ marginTop:16, padding:"12px 14px", borderRadius:10, border:"1px solid #DDD6FE", background:"#FAF5FF" }}>
+      <div style={{ fontSize:12, fontWeight:700, color:"#6D28D9", marginBottom:6 }}><Icono n="paquete" /> Pañol (StockScanner)</div>
+      {error && <div style={{ fontSize:12, color:"#DC2626", marginBottom:6 }}>No se pudo leer el pañol: {error}</div>}
+      {entregada && ref && <div style={{ fontSize:11, color:"#64748B", marginBottom:6 }}>La entrega ya figura entregada: lo reservado ya se descontó del pañol y cambiarlo acá no lo vuelve a mover.</div>}
+      {ref ? (
+        <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+          <div style={{ flex:"1 1 200px", minWidth:0 }}>
+            <div style={{ fontSize:13, fontWeight:600, color:"#1A2B4A" }}>{ref.nombre} <span style={{ fontWeight:400, color:"#94A3B8", fontSize:11 }}>{ref.codigo}</span></div>
+            <div style={{ fontSize:11, color:"#64748B" }}>
+              {enStock ? (ref.auto ? "Reservado automáticamente" : "Reservado a mano") : "Vinculado, sin reservar (el material no está \"En stock\")"}
+              {prodActual ? ` · en el pañol: ${prodActual.stock} (disponible ${disp(prodActual)})` : productos ? " · ya no está en el inventario" : ""}
+            </div>
+          </div>
+          <label style={{ fontSize:12, color:"#475569", display:"flex", alignItems:"center", gap:6 }}>Reservar
+            <input type="number" min="1" step="1" value={ref.cantidad ?? ""} onChange={e => setItemData(d => ({ ...d, stock_ref: { ...d.stock_ref, cantidad: e.target.value === "" ? "" : Math.max(1, Math.ceil(Number(e.target.value) || 1)) } }))}
+              style={{ width:70, padding:"5px 8px", borderRadius:6, border:"1px solid #DDD6FE", fontSize:12 }} />
+            {ref.unidad || ""}
+          </label>
+          <button type="button" style={btn} onClick={() => setEligiendo(v => !v)}>Cambiar</button>
+          <button type="button" style={{ ...btn, color:"#DC2626", borderColor:"#FECACA" }} onClick={quitar}>Quitar</button>
+        </div>
+      ) : (
+        <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+          <div style={{ flex:1, fontSize:12, color:"#64748B" }}>
+            {itemData.stock_aviso || (nuevo ? "Al guardar se busca solo en el pañol; también podés elegir el producto ahora." : "Sin producto del pañol vinculado. Elegilo para reservarlo, o usá \"Revisar en pañol\" en la obra.")}
+          </div>
+          <button type="button" style={btn} onClick={() => setEligiendo(v => !v)}>Elegir producto</button>
+        </div>
+      )}
+      {eligiendo && (
+        <div style={{ marginTop:10 }}>
+          <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar en el inventario (nombre, código, marca)..."
+            style={{ width:"100%", padding:"8px 10px", borderRadius:8, border:"1px solid #DDD6FE", fontSize:12, boxSizing:"border-box", outline:"none" }} />
+          <div style={{ maxHeight:220, overflowY:"auto", marginTop:6, border:"1px solid #EDE9FE", borderRadius:8, background:"#fff" }}>
+            {productos === null ? <div style={{ padding:10, fontSize:12, color:"#94A3B8" }}>Cargando inventario...</div>
+              : !filtrados.length ? <div style={{ padding:10, fontSize:12, color:"#94A3B8" }}>Ningún producto coincide.</div>
+              : filtrados.map(p => {
+                const d = disp(p);
+                return (
+                  <div key={p.codigo} onClick={() => elegir(p)} style={{ display:"flex", gap:8, alignItems:"center", padding:"7px 10px", cursor:"pointer", borderBottom:"1px solid #F5F3FF" }}
+                    onMouseEnter={e => e.currentTarget.style.background = "#F5F3FF"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+                    <div style={{ flex:1, minWidth:0 }}>
+                      <div style={{ fontSize:12, color:"#1A2B4A", fontWeight:500, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.nombre}</div>
+                      <div style={{ fontSize:11, color:"#94A3B8" }}>{p.codigo}{p.marca ? ` · ${p.marca}` : ""}{p.reservado ? ` · ${p.reservado} reservado para otras obras` : ""}</div>
+                    </div>
+                    <span style={{ fontSize:12, fontWeight:700, color: d >= (cantMaterial || 1) ? "#059669" : d > 0 ? "#D97706" : "#DC2626", whiteSpace:"nowrap" }}>{d} {p.unidad || ""} disp.</span>
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

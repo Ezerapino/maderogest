@@ -7,6 +7,7 @@
 import { adminClient, getCaller, sendError } from "./_lib.js";
 import { APP_URL, enviarEmail, esc, linkFicha } from "./_email.js";
 import { evaluarRiesgo, porcentajeProduccion } from "../src/lib/riesgo.js";   // la misma regla que muestra la app
+import { conciliar, stockClient, stockConfigurado } from "./_stock.js";
 
 const DIAS_ALERTA = 10;
 
@@ -173,6 +174,11 @@ export default async function handler(req, res) {
 
     const tipo = req.query?.tipo === "entregas" ? "entregas" : "materiales";
     const db = adminClient();
+    // Respaldo diario del vínculo con el pañol: reservas al día y lo entregado descontado
+    if (esCron && stockConfigurado()) {
+      try { console.log("Pañol conciliado:", await conciliar(db, stockClient())); }
+      catch (e) { console.error("No se pudo conciliar con el pañol:", e.message); }
+    }
     const resumen = await armarResumen(db);
     const mail = tipo === "entregas" ? mailEntregas(resumen) : mailMateriales(resumen);
 
