@@ -18,7 +18,15 @@ export function normalizarMuebles(muebles) {
 
 // ─── AIXAOBRA UTILS ───────────────────────────────────────────────────────────
 const STATION_NAMES = ['Programa','Corte','Enchapado','Agujereado','Armado y embalado','Listo para entregar'];
-export function mkStations() { return STATION_NAMES.map((n,i)=>({id:i,name:n,status:'pending',start_date:null,end_date:null,note:''})); }
+export function mkStations() { return STATION_NAMES.map((n,i)=>({id:i,codigo:i,name:n,status:'pending',start_date:null,end_date:null,note:''})); }
+
+// Número fijo de cada estación para los códigos de barras: no cambia al reordenar, agregar o borrar
+// estaciones, así las etiquetas ya impresas siguen sirviendo. Las estaciones de antes no lo tienen
+// guardado: su número es su posición, y se guarda antes de cualquier cambio de orden.
+export const codigoDeEstacion = (s, i) => s?.codigo ?? i;
+export function fijarCodigos(stations) { stations.forEach((s, i) => { if (s.codigo == null) s.codigo = i; }); }
+export const nuevoCodigo = stations => Math.max(stations.length - 1, ...stations.map(codigoDeEstacion)) + 1;
+export function reindexar(stations) { stations.forEach((s, i) => { s.id = i; }); }
 
 // Campos del formulario de una estación (Avance de Producción y ficha de obra)
 export function camposEstacion(s) {

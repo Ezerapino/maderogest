@@ -4,7 +4,7 @@
 import JsBarcode from "jsbarcode";
 import { modificarFila, sbFetch } from "./datos.js";
 import { calcDurMinAixa, fmtDateAixa, fmtDurAixa, sinAcentos } from "./formato.js";
-import { completarListoParaEntregar } from "./produccion.js";
+import { codigoDeEstacion, completarListoParaEntregar } from "./produccion.js";
 
 // Operario que se carga al escanear, si la estación de esa obra no tiene uno asignado
 export const OPERARIO_POR_ESTACION = { corte: "Vaca", enchapado: "Delio", agujereado: "Joel / Ivo" };
@@ -51,8 +51,8 @@ export async function registrarEscaneo(codigo, cuando, sesion) {
   let r = null;
   await modificarFila("avance_obras", id, o => {
     const stations = o.stations || [];
-    const s = stations[p.idx];
-    if (!s) throw new ErrorEscaneo(`La obra "${o.name}" ya no tiene la estación N° ${p.idx + 1}. Volvé a imprimir la hoja de ruta.`);
+    const s = stations.find((x, i) => codigoDeEstacion(x, i) === p.idx);
+    if (!s) throw new ErrorEscaneo(`Esta etiqueta es de una estación que ya no existe en la obra "${o.name}".`);
     const base = { obraId: o.id, obraNombre: o.name, estacion: s.name, accion: p.accion, hora };
     if (p.accion === "I") {
       if (s.status === "done") { r = { ...base, tipo: "aviso", cambio: false, detalle: "Esta estación ya estaba terminada. No se cambió nada." }; return null; }
@@ -154,8 +154,8 @@ export async function imprimirEtiquetas(obra, indices) {
       ${op ? `<div class="op">Operario: ${esc(op)}</div>` : ""}
       <div class="obra">${esc(obra.name)}</div>
       <div class="datos">${[ot && `OT ${esc(ot)}`, obra.due_date && `Entrega ${fmtDateAixa(obra.due_date)}`].filter(Boolean).join(" · ")}</div>
-      <div class="cod"><div class="tit ini">▶ INICIO</div>${svgCodigo(codigoEstacion(obra.id, i, "I"))}</div>
-      <div class="cod"><div class="tit fin">■ FIN</div>${svgCodigo(codigoEstacion(obra.id, i, "F"))}</div>
+      <div class="cod"><div class="tit ini">▶ INICIO</div>${svgCodigo(codigoEstacion(obra.id, codigoDeEstacion(s, i), "I"))}</div>
+      <div class="cod"><div class="tit fin">■ FIN</div>${svgCodigo(codigoEstacion(obra.id, codigoDeEstacion(s, i), "F"))}</div>
     </div>`;
   }).join("");
 

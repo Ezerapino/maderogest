@@ -5,7 +5,7 @@ import { avisar, confirmar } from "../lib/avisos.js";
 import { apiFetch, deleteAixaObraApi, getAixaObras, getAixaUsers, insertAixaObra, modificarFila, vinculoEntregas } from "../lib/datos.js";
 import { fmtDateAixa, fmtDateTimeAixa, fmtDurAixa } from "../lib/formato.js";
 import { generarInformeCierre, ofrecerInformeCierre } from "../lib/pdf.js";
-import { cambioEstacion, camposEstacion, daysDelayedAixa, etapaActual, isDelayedAixa, mkStations, obraProgressAixa } from "../lib/produccion.js";
+import { cambioEstacion, camposEstacion, daysDelayedAixa, etapaActual, fijarCodigos, isDelayedAixa, mkStations, nuevoCodigo, obraProgressAixa, reindexar } from "../lib/produccion.js";
 import { CerrarConAtras } from "../lib/atras.js";
 import { ModalEtiquetas } from "../components/ModalEtiquetas.jsx";
 import { Icono } from "../components/Icono.jsx";
@@ -34,6 +34,7 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null
   const [showClarifModal, setShowClarifModal] = useState(false);
   const [editingClarif, setEditingClarif] = useState(null);
   const [newStationName, setNewStationName] = useState("");
+  const [newStationAntesDe, setNewStationAntesDe] = useState("");   // nombre de la estación antes de la que va la nueva ("" = al final)
   const [vista, setVista] = useVista("produccion");
   const [etiquetasDe, setEtiquetasDe] = useState(null);   // obra de la que se imprimen las etiquetas
 
@@ -135,12 +136,16 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null
     try {
       await modificarFila("avance_obras", selectedObra, o => {
         const stations = o.stations || [];
-        stations.push({ id: stations.length, name: name.trim(), status: 'pending', start_date: null, end_date: null, note: '' });
+        fijarCodigos(stations);
+        // Se ubica por nombre por si otra persona cambió el orden mientras tanto
+        const pos = newStationAntesDe ? stations.findIndex(s => s.name === newStationAntesDe) : -1;
+        stations.splice(pos < 0 ? stations.length : pos, 0, { id: 0, codigo: nuevoCodigo(stations), name: name.trim(), status: 'pending', start_date: null, end_date: null, note: '' });
+        reindexar(stations);
         const hist = o.history || [];
-        hist.unshift({ user: sesion.nombre, role: sesion.rol, action: `Nueva estación agregada: "${name.trim()}"`, time: new Date().toISOString() });
+        hist.unshift({ user: sesion.nombre, role: sesion.rol, action: `Nueva estación agregada: "${name.trim()}"${pos >= 0 ? ` (antes de "${newStationAntesDe}")` : ""}`, time: new Date().toISOString() });
         return { stations, history: hist };
       });
-      await recargar(); setNewStationName("");
+      await recargar(); setNewStationName(""); setNewStationAntesDe("");
     } catch (e) { avisar(`No se pudo agregar la estación. ${e.message || ""}`, { tipo: "error" }); }
     setGuardando(false);
   }
@@ -152,16 +157,38 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null
     setGuardando(true);
     try {
       await modificarFila("avance_obras", selectedObra, o => {
+        fijarCodigos(o.stations || []);
         const stations = (o.stations || []).filter(s => s.name !== nombre);
         if (stations.length === (o.stations || []).length) return null; // ya la borró otra persona
-        // Re-index ids
-        stations.forEach((s, i) => s.id = i);
+        reindexar(stations);
         const hist = o.history || [];
         hist.unshift({ user: sesion.nombre, role: sesion.rol, action: `Estación eliminada: "${nombre}"`, time: new Date().toISOString() });
         return { stations, history: hist };
       });
       await recargar();
     } catch (e) { avisar(`No se pudo eliminar la estación. ${e.message || ""}`, { tipo: "error" }); }
+    setGuardando(false);
+  }
+
+  // Mueve una estación un lugar antes (-1) o después (+1)
+  async function moverEstacion(idx, paso) {
+    if (!obra) return;
+    const nombre = obra.stations?.[idx]?.name;
+    setGuardando(true);
+    try {
+      await modificarFila("avance_obras", selectedObra, o => {
+        const stations = o.stations || [];
+        const i = stations.findIndex(s => s.name === nombre), j = i + paso;
+        if (i < 0 || j < 0 || j >= stations.length) return null;
+        fijarCodigos(stations);
+        [stations[i], stations[j]] = [stations[j], stations[i]];
+        reindexar(stations);
+        const hist = o.history || [];
+        hist.unshift({ user: sesion.nombre, role: sesion.rol, action: `Estación "${nombre}" movida ${paso < 0 ? "antes" : "después"} de "${stations[i].name}"`, time: new Date().toISOString() });
+        return { stations, history: hist };
+      });
+      await recargar();
+    } catch (e) { avisar(`No se pudo cambiar el orden. ${e.message || ""}`, { tipo: "error" }); }
     setGuardando(false);
   }
 
@@ -323,6 +350,15 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null
                         style={{ position:"absolute", right:12, bottom:12, padding:"3px 7px", fontSize:11, border:"1px solid #FECACA", borderRadius:5, background:"#FEF2F2", color:"#DC2626", cursor:"pointer", opacity:0.6, transition:"opacity 0.15s" }}
                         onMouseEnter={e => e.currentTarget.style.opacity="1"} onMouseLeave={e => e.currentTarget.style.opacity="0.6"}><Icono n="cerrar" /></button>
                     )}
+                    {canManageStations && st.length > 1 && (
+                      <div onClick={e => e.stopPropagation()} style={{ position:"absolute", right:48, bottom:12, display:"flex", gap:4 }}>
+                        {[[-1, "chevronIzq", "Mover antes"], [1, "chevronDer", "Mover después"]].map(([paso, icono, titulo]) => {
+                          const puede = i + paso >= 0 && i + paso < st.length;
+                          return <button key={paso} disabled={!puede || guardando} onClick={() => moverEstacion(i, paso)} title={titulo} aria-label={`${titulo}: ${s.name}`}
+                            style={{ padding:"3px 7px", fontSize:11, border:"1px solid #E2E8F0", borderRadius:5, background:"#F8FAFC", color:"#475569", cursor: puede ? "pointer" : "default", opacity: puede ? 1 : 0.3 }}><Icono n={icono} /></button>;
+                        })}
+                      </div>
+                    )}
                     <div style={{ fontFamily:"'Sora', sans-serif", fontSize:14, fontWeight:700, color:"#1A2B4A", textTransform:"uppercase", marginBottom:6 }}>{s.name}</div>
                     <span style={{ display:"inline-block", padding:"3px 10px", borderRadius:99, background:c.bg, color:c.text, border:`1px solid ${c.border}`, fontSize:11, fontWeight:600 }}>{labels[s.status]}</span>
                     {days && <div style={{ fontSize:12, color:"#94A3B8", marginTop:8 }}>{days}</div>}
@@ -341,11 +377,16 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null
             </div>
             {/* ADD STATION */}
             {canManageStations && (
-              <div style={{ background:"#ffffff", border:"1.5px dashed #CBD5E1", borderRadius:12, padding:"16px 20px", display:"flex", gap:10, alignItems:"center" }}>
+              <div style={{ background:"#ffffff", border:"1.5px dashed #CBD5E1", borderRadius:12, padding:"16px 20px", display:"flex", flexWrap:"wrap", gap:10, alignItems:"center" }}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 <input value={newStationName} onChange={e => setNewStationName(e.target.value)} placeholder="Nombre de la nueva estación..."
                   onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addStation(newStationName); }}}
-                  style={{ flex:1, padding:"9px 13px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#1A2B4A", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none" }} />
+                  style={{ flex:"1 1 180px", padding:"9px 13px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#1A2B4A", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none" }} />
+                <select value={newStationAntesDe} onChange={e => setNewStationAntesDe(e.target.value)} title="Dónde va la nueva estación"
+                  style={{ padding:"9px 10px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#1A2B4A", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none", maxWidth:220 }}>
+                  <option value="">Al final</option>
+                  {st.map((s, i) => <option key={i} value={s.name}>Antes de {i + 1}. {s.name}</option>)}
+                </select>
                 <button onClick={() => addStation(newStationName)} disabled={!newStationName.trim()}
                   style={{ padding:"9px 20px", background: newStationName.trim() ? "#1A2B4A" : "#CBD5E1", border:"none", borderRadius:8, color:"#ffffff", fontSize:13, fontWeight:600, cursor: newStationName.trim() ? "pointer" : "not-allowed", fontFamily:"'Inter', sans-serif", whiteSpace:"nowrap" }}>
                   Agregar estación
