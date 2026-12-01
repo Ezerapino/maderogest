@@ -661,7 +661,7 @@ function DetalleObraEntrega({ obra, muebles = normalizarMuebles(obra.muebles || 
                 {muebles.map((m, i) => (
                   <div key={i} style={{ display:"flex", alignItems:"center", gap:8, padding:"11px 14px", borderBottom: i < muebles.length-1 ? "1px solid #F1F5F9" : "none" }}>
                     <span style={{ flex:1, fontSize:14, color:"#1A2B4A" }}>{m.nombre}
-                      {m.tanda && <span style={{ fontSize:11, color:"#64748B" }}> · tanda {m.tanda}</span>}
+                      {m.tanda && <span style={{ fontSize:11, color:"#64748B" }}> · tanda {m.tanda}{m.total > m.cantidad ? ` (${m.cantidad} de ${m.total})` : ""}</span>}
                       {m.medidas_pendientes && <span style={{ fontSize:11, color:"#C2410C", fontWeight:600 }}> · medidas pendientes</span>}
                     </span>
                     <span style={{ fontSize:13, fontWeight:700, color:"#2563EB", background:"#EFF6FF", border:"1px solid #DBEAFE", borderRadius:6, padding:"2px 10px" }}>×{m.cantidad || 1}</span>

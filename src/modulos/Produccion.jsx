@@ -4,7 +4,7 @@ import { BotonFicha, EnviarPorMail, ModalElegirEntrega, ModalSimple, SelectorVis
 import { avisar, confirmar } from "../lib/avisos.js";
 import { apiFetch, crearTanda, deleteAixaObraApi, eliminarTanda, getAixaObras, getAixaUsers, insertAixaObra, modificarFila, sbFetch, sincronizarPanol, vinculoEntregas } from "../lib/datos.js";
 import { fmtDateAixa, fmtDateTimeAixa, fmtDurAixa, uid } from "../lib/formato.js";
-import { entregaDeTanda, mueblesDeTanda } from "../lib/tandas.js";
+import { cantidadDe, cantidadPara, conReparto, entregaDeTanda, mueblesDeTanda, repartoDe, sinAsignarDe } from "../lib/tandas.js";
 import { generarInformeCierre, ofrecerInformeCierre } from "../lib/pdf.js";
 import { cambioEstacion, camposEstacion, daysDelayedAixa, etapaActual, fijarCodigos, isDelayedAixa, mkStations, nuevoCodigo, obraProgressAixa, reindexar } from "../lib/produccion.js";
 import { CerrarConAtras } from "../lib/atras.js";
@@ -29,6 +29,7 @@ export function AvanceModule({ sesion, entregas = [], proyectos = [], riesgos = 
   const riesgoDe = o => riesgos[o.tanda ? entregaDeTanda(o, activas)?.id : o.obra_id];
   const [modalTanda, setModalTanda] = useState(null);   // { proyecto } nueva | { tanda } renombrar
   const [modalMueble, setModalMueble] = useState(null); // mueble que se edita
+  const [repartiendo, setRepartiendo] = useState(null);   // mueble que se reparte entre las entregas
   const [nuevoMueble, setNuevoMueble] = useState({ nombre: "", cantidad: "1", entrega_id: "", medidas_pendientes: false });
   const [aixaUsers, setAixaUsers] = useState([]);
   const [loading, setLoading] = useState(true);       // solo la carga inicial
@@ -312,12 +313,19 @@ export function AvanceModule({ sesion, entregas = [], proyectos = [], riesgos = 
   async function agregarMueble() {
     const nombre = nuevoMueble.nombre.trim();
     if (!nombre) return;
-    const m = { id: uid(), nombre, cantidad: Math.max(1, parseInt(nuevoMueble.cantidad) || 1), entrega_id: nuevoMueble.entrega_id || null, medidas_pendientes: !!nuevoMueble.medidas_pendientes };
-    if (await cambiarMuebles(ms => [...ms, m], `Mueble agregado: "${nombre}" ×${m.cantidad} (${nombreEntregaDe(m.entrega_id)})${m.medidas_pendientes ? " · medidas pendientes" : ""}`))
+    const cantidad = Math.max(1, parseInt(nuevoMueble.cantidad) || 1);
+    const m = { id: uid(), nombre, cantidad, reparto: nuevoMueble.entrega_id ? [{ entrega_id: nuevoMueble.entrega_id, cantidad }] : [], medidas_pendientes: !!nuevoMueble.medidas_pendientes };
+    if (await cambiarMuebles(ms => [...ms, m], `Mueble agregado: "${nombre}" ×${cantidad} (${nuevoMueble.entrega_id ? `todos a ${nombreEntregaDe(nuevoMueble.entrega_id)}` : "sin asignar"})${m.medidas_pendientes ? " · medidas pendientes" : ""}`))
       setNuevoMueble(f => ({ ...f, nombre: "", cantidad: "1", medidas_pendientes: false }));
   }
   function cambiarMueble(m, datos, accion) {
     return cambiarMuebles(ms => ms.some(x => x.id === m.id) ? ms.map(x => x.id === m.id ? { ...x, ...datos } : x) : null, accion);
+  }
+  // Guarda el reparto de un mueble entre las entregas (ej: 3 a la 1ª y 2 a la 2ª)
+  async function guardarReparto(m, reparto) {
+    const texto = reparto.filter(r => r.cantidad > 0).map(r => `${r.cantidad} a ${nombreEntregaDe(r.entrega_id)}`).join(", ") || "sin asignar";
+    if (await cambiarMuebles(ms => ms.some(x => x.id === m.id) ? ms.map(x => x.id === m.id ? conReparto(x, reparto) : x) : null, `"${m.nombre}" ×${cantidadDe(m)} repartido: ${texto}`))
+      setRepartiendo(null);
   }
   async function quitarMueble(m) {
     if (!await confirmar(`¿Quitar "${m.nombre}" de la tanda?`)) return;
@@ -430,22 +438,29 @@ export function AvanceModule({ sesion, entregas = [], proyectos = [], riesgos = 
           const muebles = mueblesDeTanda(obra);
           const entregasObra = activas.filter(e => e.proyecto_id === obra.obra_id).sort((a, b) => (a.fecha || "9999").localeCompare(b.fecha || "9999"));
           const textoEntrega = e => `${e.etiqueta || "Entrega"}${e.estado === "terminado" ? " (entregada)" : e.fecha ? ` (${fmtDateAixa(e.fecha)})` : " (sin fecha)"}`;
-          const asignada = m => entregasObra.some(e => e.id === m.entrega_id) ? m.entrega_id : "";
-          const unidades = ms => ms.reduce((n, m) => n + (Number(m.cantidad) || 1), 0);
-          const sinAsignar = muebles.filter(m => !asignada(m));
+          const validas = new Set(entregasObra.map(e => e.id));
+          const sinAsignar = muebles.filter(m => sinAsignarDe(m, validas) > 0);
+          const totalSinAsignar = sinAsignar.reduce((n, m) => n + sinAsignarDe(m, validas), 0);
           const pendientes = muebles.filter(m => m.medidas_pendientes);
           const inp = { padding:"8px 10px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#1A2B4A", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none" };
           return (
             <div>
               <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:14 }}>
-                {entregasObra.map(e => { const n = unidades(muebles.filter(m => m.entrega_id === e.id)); return n ? <span key={e.id} style={{ padding:"4px 10px", borderRadius:99, background:"#EFF6FF", border:"1px solid #BFDBFE", color:"#1D4ED8", fontSize:12, fontWeight:600 }}>{textoEntrega(e)}: {n} u.</span> : null; })}
-                {sinAsignar.length > 0 && <span style={{ padding:"4px 10px", borderRadius:99, background:"#F8FAFC", border:"1px solid #E2E8F0", color:"#64748B", fontSize:12, fontWeight:600 }}>Sin asignar: {unidades(sinAsignar)} u.</span>}
+                {entregasObra.map(e => { const n = muebles.reduce((t, m) => t + cantidadPara(m, e.id), 0); return n ? <span key={e.id} style={{ padding:"4px 10px", borderRadius:99, background:"#EFF6FF", border:"1px solid #BFDBFE", color:"#1D4ED8", fontSize:12, fontWeight:600 }}>{textoEntrega(e)}: {n} u.</span> : null; })}
+                {totalSinAsignar > 0 && <span style={{ padding:"4px 10px", borderRadius:99, background:"#F8FAFC", border:"1px solid #E2E8F0", color:"#64748B", fontSize:12, fontWeight:600 }}>Sin asignar: {totalSinAsignar} u.</span>}
                 {pendientes.length > 0 && <span style={{ padding:"4px 10px", borderRadius:99, background:"#FFF7ED", border:"1px solid #FED7AA", color:"#C2410C", fontSize:12, fontWeight:600 }}><Icono n="regla" /> {pendientes.length} con medidas pendientes</span>}
               </div>
               {sinAsignar.length > 0 && entregasObra.length > 0 && canManageStations && (
                 <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:12, fontSize:12, color:"#64748B", flexWrap:"wrap" }}>
-                  Asignar los {sinAsignar.length} sin asignar a:
-                  <select value="" disabled={guardando} onChange={ev => { const id = ev.target.value; if (id) cambiarMuebles(ms => ms.map(m => entregasObra.some(e => e.id === m.entrega_id) ? m : { ...m, entrega_id: id }), `${sinAsignar.length} mueble(s) sin asignar → ${nombreEntregaDe(id)}`); }} style={{ ...inp, padding:"5px 8px", fontSize:12 }}>
+                  Asignar las {totalSinAsignar} unidades sin asignar a:
+                  <select value="" disabled={guardando} onChange={ev => { const id = ev.target.value; if (id) cambiarMuebles(ms => ms.map(m => {
+                      const resto = sinAsignarDe(m, validas);
+                      if (!resto) return m;
+                      const rep = repartoDe(m).filter(r => validas.has(r.entrega_id));
+                      const i = rep.findIndex(r => r.entrega_id === id);
+                      if (i >= 0) rep[i] = { ...rep[i], cantidad: rep[i].cantidad + resto }; else rep.push({ entrega_id: id, cantidad: resto });
+                      return conReparto(m, rep);
+                    }), `${totalSinAsignar} unidad(es) sin asignar → ${nombreEntregaDe(id)}`); }} style={{ ...inp, padding:"5px 8px", fontSize:12 }}>
                     <option value="">— Elegí la entrega —</option>
                     {entregasObra.map(e => <option key={e.id} value={e.id}>{textoEntrega(e)}</option>)}
                   </select>
@@ -456,14 +471,19 @@ export function AvanceModule({ sesion, entregas = [], proyectos = [], riesgos = 
                   : muebles.map((m, i) => (
                   <div key={m.id || i} style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 14px", borderTop: i ? "1px solid #F1F5F9" : "none", flexWrap:"wrap" }}>
                     <div style={{ flex:"1 1 180px", minWidth:0 }}>
-                      <div style={{ fontSize:14, fontWeight:600, color:"#1A2B4A" }}>{m.nombre} <span style={{ color:"#2563EB" }}>×{Number(m.cantidad) || 1}</span></div>
+                      <div style={{ fontSize:14, fontWeight:600, color:"#1A2B4A" }}>{m.nombre} <span style={{ color:"#2563EB" }}>×{cantidadDe(m)}</span></div>
+                      {/* Reparto: cuántos van a cada entrega */}
+                      <div style={{ display:"flex", gap:5, flexWrap:"wrap", marginTop:4 }}>
+                        {entregasObra.map(e => { const n = cantidadPara(m, e.id); return n ? <span key={e.id} style={{ padding:"1px 8px", borderRadius:99, background:"#EFF6FF", border:"1px solid #BFDBFE", color:"#1D4ED8", fontSize:11, fontWeight:600 }}>{e.etiqueta || "Entrega"}: {n}</span> : null; })}
+                        {sinAsignarDe(m, validas) > 0 && <span style={{ padding:"1px 8px", borderRadius:99, background:"#F8FAFC", border:"1px solid #E2E8F0", color:"#64748B", fontSize:11, fontWeight:600 }}>Sin asignar: {sinAsignarDe(m, validas)}</span>}
+                      </div>
                     </div>
-                    <select value={asignada(m)} disabled={guardando || !canManageStations} title="Entrega con la que va este mueble"
-                      onChange={ev => cambiarMueble(m, { entrega_id: ev.target.value || null }, `"${m.nombre}" → ${nombreEntregaDe(ev.target.value)}`)}
-                      style={{ ...inp, padding:"5px 8px", fontSize:12, maxWidth:220, color: asignada(m) ? "#1A2B4A" : "#94A3B8" }}>
-                      <option value="">Sin asignar</option>
-                      {entregasObra.map(e => <option key={e.id} value={e.id}>{textoEntrega(e)}</option>)}
-                    </select>
+                    {canManageStations && entregasObra.length > 0 && (
+                      <button disabled={guardando} onClick={() => setRepartiendo(m)} title="Elegir cuántos van a cada entrega"
+                        style={{ padding:"5px 10px", borderRadius:7, fontSize:12, fontWeight:600, cursor:"pointer", border:"1px solid #BFDBFE", background:"#EFF6FF", color:"#1D4ED8", fontFamily:"'Inter', sans-serif" }}>
+                        <Icono n="paquete" /> Repartir
+                      </button>
+                    )}
                     <button disabled={guardando || !canManageStations} title="Marcar si todavía faltan las medidas de obra"
                       onClick={() => cambiarMueble(m, { medidas_pendientes: !m.medidas_pendientes }, `"${m.nombre}": ${m.medidas_pendientes ? "medidas confirmadas" : "medidas pendientes"}`)}
                       style={{ padding:"5px 10px", borderRadius:99, fontSize:11, fontWeight:700, cursor:"pointer", border:`1px solid ${m.medidas_pendientes ? "#FED7AA" : "#A7F3D0"}`, background: m.medidas_pendientes ? "#FFF7ED" : "#ECFDF5", color: m.medidas_pendientes ? "#C2410C" : "#059669" }}>
@@ -481,9 +501,9 @@ export function AvanceModule({ sesion, entregas = [], proyectos = [], riesgos = 
                   <input value={nuevoMueble.nombre} onChange={e => setNuevoMueble(f => ({ ...f, nombre: e.target.value }))} placeholder="Mueble (ej: Banco 1,80 m)"
                     onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); agregarMueble(); } }} style={{ ...inp, flex:"2 1 180px" }} />
                   <input type="number" min="1" value={nuevoMueble.cantidad} onChange={e => setNuevoMueble(f => ({ ...f, cantidad: e.target.value }))} title="Cantidad" style={{ ...inp, width:70 }} />
-                  <select value={nuevoMueble.entrega_id} onChange={e => setNuevoMueble(f => ({ ...f, entrega_id: e.target.value }))} title="Entrega con la que va" style={{ ...inp, flex:"1 1 150px" }}>
-                    <option value="">Sin asignar</option>
-                    {entregasObra.map(e => <option key={e.id} value={e.id}>{textoEntrega(e)}</option>)}
+                  <select value={nuevoMueble.entrega_id} onChange={e => setNuevoMueble(f => ({ ...f, entrega_id: e.target.value }))} title="Si van todos a la misma entrega. Para repartirlos entre varias, usá Repartir después de agregarlo." style={{ ...inp, flex:"1 1 150px" }}>
+                    <option value="">Sin asignar (repartir después)</option>
+                    {entregasObra.map(e => <option key={e.id} value={e.id}>Todos a {textoEntrega(e)}</option>)}
                   </select>
                   <label style={{ display:"flex", alignItems:"center", gap:5, fontSize:12, color:"#475569", cursor:"pointer" }}>
                     <input type="checkbox" checked={nuevoMueble.medidas_pendientes} onChange={e => setNuevoMueble(f => ({ ...f, medidas_pendientes: e.target.checked }))} /> Medidas pendientes
@@ -492,7 +512,9 @@ export function AvanceModule({ sesion, entregas = [], proyectos = [], riesgos = 
                     style={{ padding:"9px 18px", background: nuevoMueble.nombre.trim() ? "#1A2B4A" : "#CBD5E1", border:"none", borderRadius:8, color:"#ffffff", fontSize:13, fontWeight:600, cursor: nuevoMueble.nombre.trim() ? "pointer" : "not-allowed", fontFamily:"'Inter', sans-serif" }}>Agregar mueble</button>
                 </div>
               )}
-              <div style={{ fontSize:12, color:"#94A3B8", marginTop:10 }}>Cada entrega muestra en Entregas los muebles que tiene asignados, junto con los que se cargan en la entrega misma.</div>
+              <div style={{ fontSize:12, color:"#94A3B8", marginTop:10 }}>Con "Repartir" elegís cuántos de cada mueble van a cada entrega. Cada entrega muestra en Entregas su parte, junto con los muebles que se cargan en la entrega misma.</div>
+              {repartiendo && <ModalReparto mueble={repartiendo} entregas={entregasObra} textoEntrega={textoEntrega} guardando={guardando}
+                onClose={() => setRepartiendo(null)} onSave={r => guardarReparto(repartiendo, r)} />}
             </div>
           );
         })()}
@@ -616,7 +638,14 @@ export function AvanceModule({ sesion, entregas = [], proyectos = [], riesgos = 
         {modalTanda && <ModalSimple title="Renombrar tanda" onClose={() => setModalTanda(null)} onSave={guardarTanda}
           fields={[{ key:"nombre", label:"Nombre de la tanda", type:"text", required:true, initial: modalTanda.tanda?.tanda || "" }]} />}
         {modalMueble && <ModalSimple title="Editar mueble" onClose={() => setModalMueble(null)}
-          onSave={async d => { if (await cambiarMueble(modalMueble, { nombre: d.nombre.trim(), cantidad: Math.max(1, parseInt(d.cantidad) || 1) }, `Mueble editado: "${d.nombre.trim()}" ×${Math.max(1, parseInt(d.cantidad) || 1)}`)) setModalMueble(null); }}
+          onSave={async d => {
+            const cantidad = Math.max(1, parseInt(d.cantidad) || 1);
+            // Si baja la cantidad y ya estaba repartido de más, se saca desde la última entrega
+            let sobra = repartoDe(modalMueble).reduce((n, r) => n + r.cantidad, 0) - cantidad;
+            const reparto = repartoDe(modalMueble).reverse().map(r => { const saca = Math.min(Math.max(sobra, 0), r.cantidad); sobra -= saca; return { ...r, cantidad: r.cantidad - saca }; }).reverse();
+            const datos = conReparto({ ...modalMueble, nombre: d.nombre.trim(), cantidad }, reparto);
+            if (await cambiarMuebles(ms => ms.some(x => x.id === modalMueble.id) ? ms.map(x => x.id === modalMueble.id ? { ...datos, medidas_pendientes: x.medidas_pendientes } : x) : null, `Mueble editado: "${datos.nombre}" ×${cantidad}`)) setModalMueble(null);
+          }}
           fields={[
             { key:"nombre", label:"Mueble", type:"text", required:true, initial: modalMueble.nombre },
             { key:"cantidad", label:"Cantidad", type:"number", initial: String(modalMueble.cantidad || 1) },
@@ -864,6 +893,45 @@ export function ModalInformeIA({ proyecto, onClose }) {
               estiloBoton={{ ...btn, background:"#0F766E", border:"none", color:"#fff" }}
               enviar={para => apiFetch("/api/informe-obra", { method: "POST", body: JSON.stringify({ proyectoId: proyecto.id, accion: "enviar", informe: resultado.informe, generado: resultado.generado, para }) })} />
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Reparto de un mueble de una tanda entre las entregas de la obra: cuántos van a cada una
+function ModalReparto({ mueble, entregas, textoEntrega, guardando, onClose, onSave }) {
+  const total = cantidadDe(mueble);
+  const [cant, setCant] = useState(() => Object.fromEntries(entregas.map(e => [e.id, cantidadPara(mueble, e.id)])));
+  const asignado = entregas.reduce((n, e) => n + (Number(cant[e.id]) || 0), 0);
+  const resto = total - asignado;
+  const poner = (id, v) => setCant(c => ({ ...c, [id]: Math.max(0, Math.floor(Number(v) || 0)) }));
+  const btn = { width:30, height:30, borderRadius:7, border:"1px solid #E2E8F0", background:"#F8FAFC", color:"#1A2B4A", fontSize:16, fontWeight:700, cursor:"pointer" };
+  return (
+    <div onClick={e => e.target === e.currentTarget && onClose()} className="modal-fondo" style={{ position:"fixed", inset:0, background:"rgba(15,23,42,0.6)", zIndex:300, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
+      <CerrarConAtras onClose={onClose} />
+      <div className="modal-caja" style={{ background:"#fff", borderRadius:14, width:"100%", maxWidth:440, padding:22, boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
+        <h3 style={{ fontFamily:"'Sora', sans-serif", fontSize:16, fontWeight:700, color:"#1A2B4A", margin:"0 0 4px" }}>Repartir: {mueble.nombre}</h3>
+        <div style={{ fontSize:12, color:"#64748B", marginBottom:16 }}>Hay {total} en la tanda. Elegí cuántos van a cada entrega.</div>
+        {entregas.map(e => (
+          <div key={e.id} style={{ display:"flex", alignItems:"center", gap:8, padding:"8px 0", borderTop:"1px solid #F1F5F9" }}>
+            <span style={{ flex:1, fontSize:13, color:"#1A2B4A", fontWeight:500 }}>{textoEntrega(e)}</span>
+            <button type="button" style={btn} onClick={() => poner(e.id, (cant[e.id] || 0) - 1)} aria-label={`Uno menos a ${e.etiqueta || "la entrega"}`}>−</button>
+            <input type="number" min="0" value={cant[e.id] ?? 0} onChange={ev => poner(e.id, ev.target.value)} onFocus={ev => ev.target.select()}
+              style={{ width:56, padding:"6px 4px", textAlign:"center", border:"1px solid #E2E8F0", borderRadius:7, fontSize:14, fontWeight:700, color:"#2563EB" }} />
+            <button type="button" style={btn} onClick={() => poner(e.id, (cant[e.id] || 0) + 1)} aria-label={`Uno más a ${e.etiqueta || "la entrega"}`}>+</button>
+            <button type="button" onClick={() => poner(e.id, (cant[e.id] || 0) + Math.max(resto, 0))} disabled={resto <= 0} title="Sumarle todos los que quedan sin asignar"
+              style={{ padding:"5px 8px", borderRadius:7, border:"1px solid #BFDBFE", background:"#EFF6FF", color:"#1D4ED8", fontSize:11, fontWeight:600, cursor: resto > 0 ? "pointer" : "default", opacity: resto > 0 ? 1 : 0.4 }}>Resto</button>
+          </div>
+        ))}
+        <div style={{ marginTop:12, padding:"8px 12px", borderRadius:8, fontSize:13, fontWeight:600,
+          background: resto < 0 ? "#FEF2F2" : resto ? "#F8FAFC" : "#ECFDF5", color: resto < 0 ? "#DC2626" : resto ? "#64748B" : "#059669" }}>
+          {resto < 0 ? `Te pasaste por ${-resto}: hay ${total} en total.` : resto ? `Quedan ${resto} sin asignar.` : "Están todos asignados."}
+        </div>
+        <div style={{ display:"flex", gap:10, marginTop:16 }}>
+          <button onClick={onClose} style={{ flex:1, padding:"10px", border:"1px solid #E2E8F0", borderRadius:8, background:"#F8FAFC", color:"#64748B", cursor:"pointer", fontSize:13 }}>Cancelar</button>
+          <button onClick={() => onSave(entregas.map(e => ({ entrega_id: e.id, cantidad: Number(cant[e.id]) || 0 })))} disabled={resto < 0 || guardando}
+            style={{ flex:1, padding:"10px", border:"none", borderRadius:8, background: resto < 0 || guardando ? "#94A3B8" : "#1A2B4A", color:"#fff", cursor: resto < 0 || guardando ? "not-allowed" : "pointer", fontSize:13, fontWeight:600 }}>{guardando ? "Guardando..." : "Guardar reparto"}</button>
         </div>
       </div>
     </div>

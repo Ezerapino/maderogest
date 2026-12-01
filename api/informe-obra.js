@@ -3,6 +3,7 @@
 // y agregados.
 //   POST /api/informe-obra  { proyectoId, accion: "generar" }             -> { informe, html }
 //   POST /api/informe-obra  { proyectoId, accion: "enviar", informe, para? } -> manda el mail
+import { cantidadDe, repartoDe, sinAsignarDe } from "../src/lib/tandas.js";
 import Anthropic from "@anthropic-ai/sdk";
 import { adminClient, getCaller, httpError, readJson, sendError } from "./_lib.js";
 import { emailsValidos, enviarEmail, esc, marcoMail } from "./_email.js";
@@ -90,7 +91,7 @@ export async function datosDeLaObra(db, proyectoId) {
     })),
     produccion: (produccion.data || []).map(p => sinVacios({
       ...(p.tanda
-        ? { tanda: p.tanda, muebles: (p.muebles || []).map(m => `${m.nombre}${m.cantidad > 1 ? ` x${m.cantidad}` : ""} → ${nombreEntrega(m.entrega_id) || "sin asignar"}${m.medidas_pendientes ? " (medidas pendientes)" : ""}`) }
+        ? { tanda: p.tanda, muebles: (p.muebles || []).map(m => { const rep = repartoDe(m), resto = sinAsignarDe(m); return `${m.nombre} x${cantidadDe(m)} → ${[...rep.map(r => `${r.cantidad} a ${nombreEntrega(r.entrega_id)}`), resto ? `${resto} sin asignar` : ""].filter(Boolean).join(", ")}${m.medidas_pendientes ? " (medidas pendientes)" : ""}`; }) }
         : { entrega: nombreEntrega(p.obra_id) }),
       inicio: p.start_date, entrega_pactada: p.due_date, descripcion: p.description,
       estaciones: (p.stations || []).map(s => sinVacios({ estacion: s.name, estado: s.status, desde: s.start_date, hasta: s.end_date, hora_inicio: s.start_time, hora_fin: s.end_time, minutos: s.duration_min, operario: s.operario, nota: s.note })),
