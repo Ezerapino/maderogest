@@ -1,12 +1,9 @@
 // PDF que se abren para imprimir
-import { confirmar } from "./avisos.js";
+import { avisar, confirmar } from "./avisos.js";
 import { getAgregados, imgToBase64 } from "./datos.js";
-import { diasRestantes, fmtDateAixa, fmtDurAixa, formatDate, getStatus } from "./formato.js";
+import { LOGO_AIXA, diasRestantes, fmtDateAixa, fmtDurAixa, formatDate } from "./formato.js";
 import { ESTADOS_MAT, detalleFaltante, resumenMateriales } from "./materiales.js";
-
-// Colores de los estados de materiales en el PDF (fijos: el PDF se imprime siempre en claro)
-const ESTADO_MAT_COLORS = { stock:{bg:"#F5F3FF",text:"#7C3AED",border:"#DDD6FE"}, pendiente:{bg:"#FFF7ED",text:"#D97706",border:"#FDE68A"}, pedido:{bg:"#EFF6FF",text:"#2563EB",border:"#BFDBFE"}, parcial:{bg:"#FEF2F2",text:"#DC2626",border:"#FECACA"}, recibido:{bg:"#ECFDF5",text:"#059669",border:"#A7F3D0"} };
-import { ESTADO_LABELS, STATUS_META, normalizarMuebles, obraProgressAixa } from "./produccion.js";
+import { ESTADO_LABELS, normalizarMuebles, obraProgressAixa } from "./produccion.js";
 
 // Si con este cambio quedaron todas las estaciones completas, ofrece el informe de cierre
 export function ofrecerInformeCierre(guardada) {
@@ -17,35 +14,6 @@ export function ofrecerInformeCierre(guardada) {
     }
   }, 400);
 }
-
-// ─── PDF GENERATOR ────────────────────────────────────────────────────────────
-export async function generarPDF(obra) {
-  const dias = obra.fecha ? diasRestantes(obra.fecha) : null;
-  const status = obra.fecha ? getStatus(dias, obra.estado) : (obra.estado === "terminado" ? "done" : "ok");
-  const sm = STATUS_META[status];
-  let agregadosList = [];
-  try { agregadosList = await getAgregados(obra.id); } catch (e) { console.error("No se pudieron leer los agregados:", e); }
-  const mueblesList = normalizarMuebles(obra.muebles || []);
-  const totalUnidades = mueblesList.reduce((a, m) => a + (m.cantidad||1), 0);
-  const diasLabel = obra.estado === "terminado" ? "Entregada" : dias == null ? "Sin fecha de entrega" : dias < 0 ? `Vencida hace ${Math.abs(dias)} días` : dias === 0 ? "¡Entrega HOY!" : `${dias} días para entrega`;
-  const mueblesHTML = mueblesList.map((m) => `<div style="display:flex;align-items:center;padding:10px 12px;border-bottom:1px solid #f1f5f9"><div style="flex:1;font-size:14px;color:#1e293b">${m.nombre}</div><div style="width:90px;font-size:14px;font-weight:bold;color:#1e40af;text-align:center">${m.cantidad > 1 ? m.cantidad : "1"}</div><div style="width:24px;height:24px;border:1.5px solid #1e40af;border-radius:4px;margin-left:12px"></div></div>`).join("");
-  const agregadosHTML = agregadosList.length === 0 ? '<p style="color:#94a3b8;font-size:13px">Sin agregados.</p>' :
-    agregadosList.map(a => `<div style="display:flex;align-items:center;padding:9px 12px;border-bottom:1px solid #f1f5f9"><div style="flex:1;font-size:14px;color:#1e293b">${a.articulo}</div><div style="width:90px;font-size:14px;font-weight:bold;color:#1e40af;text-align:center">${a.cantidad}${a.unidad ? ` ${a.unidad}` : ""}</div></div>`).join("");
-
-  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Orden de Entrega – ${obra.nombre}</title>
-<style>body{font-family:Georgia,serif;color:#1e293b;margin:0;padding:0}.portada{background:#1e293b;color:#e8dcc8;padding:48px 48px 36px}.logo{font-size:28px;font-weight:bold;letter-spacing:2px;color:#fff}.obra-titulo{font-size:26px;margin:20px 0 6px;font-style:italic;color:#e8dcc8}.obra-subtitulo{font-size:13px;color:#94a3b8;letter-spacing:1px;text-transform:uppercase}.cuerpo{padding:36px 48px}.status-badge{display:inline-block;padding:5px 16px;border-radius:20px;font-size:12px;font-weight:bold;letter-spacing:1px;background:${sm.bg};color:${sm.color};border:1px solid ${sm.color};margin-bottom:24px}.grid-datos{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;margin-bottom:32px;border-bottom:1px solid #e2e8f0;padding-bottom:28px}.dato-item .label{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#94a3b8;margin-bottom:4px}.dato-item .valor{font-size:15px;font-weight:bold;color:#1e293b}.seccion-titulo{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:#94a3b8;border-bottom:1px solid #e2e8f0;padding-bottom:8px;margin-bottom:16px;margin-top:28px}.firma-box{margin-top:48px;display:flex;justify-content:space-between}.firma{text-align:center}.firma-linea{width:160px;border-bottom:1px solid #1e293b;margin-bottom:6px;height:36px}.firma-label{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#94a3b8}.footer{margin-top:40px;padding-top:16px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;font-size:11px;color:#94a3b8}</style></head>
-<body><div class="portada"><div class="logo">Obras Grupo Aixa S.A.</div><div class="obra-titulo">${obra.nombre}</div><div class="obra-subtitulo">Orden de entrega · Obras Grupo Aixa S.A.</div></div>
-<div class="cuerpo"><div class="status-badge">${sm.label} — ${diasLabel}</div>
-<div class="grid-datos"><div class="dato-item"><div class="label">Lugar</div><div class="valor">${obra.lugar}</div></div><div class="dato-item"><div class="label">Fecha</div><div class="valor">${obra.fecha ? formatDate(obra.fecha) : "Sin fecha"}</div></div><div class="dato-item"><div class="label">Estado</div><div class="valor">${ESTADO_LABELS[obra.estado]}</div></div></div>
-<div class="seccion-titulo">Muebles — ${mueblesList.length} tipos · ${totalUnidades} unidades</div>${mueblesHTML}
-<div class="seccion-titulo">Agregados — ${agregadosList.length} ítems</div>${agregadosHTML}
-${obra.notas ? `<div style="background:#f8fafc;border-left:3px solid #1e40af;padding:14px 18px;border-radius:0 8px 8px 0;margin-top:28px;font-size:13px;line-height:1.7"><strong>Notas:</strong> ${obra.notas}</div>` : ""}
-<div class="firma-box"><div class="firma"><div class="firma-linea"></div><div class="firma-label">Responsable de entrega</div></div><div class="firma"><div class="firma-linea"></div><div class="firma-label">Firma del cliente</div></div></div>
-<div class="footer"><span>Obras Grupo Aixa S.A.</span><span>Generado: ${new Date().toLocaleDateString("es-AR",{day:"2-digit",month:"long",year:"numeric"})}</span></div></div></body></html>`;
-  const win = window.open("", "_blank");
-  if (win) { win.document.write(html); win.document.close(); setTimeout(() => win.print(), 600); }
-}
-
 
 // ─── PDF: INFORME DE CIERRE DE OBRA ───────────────────────────────────────────
 export function generarInformeCierre(obra) {
@@ -132,134 +100,189 @@ export function generarInformeCierre(obra) {
 }
 
 
-export async function generarPDFDiaAvance(obra, dia) {
-  const ahora = new Date().toLocaleDateString("es-AR",{day:"2-digit",month:"long",year:"numeric"});
-  const archivos = dia.archivos || [];
-  const fotos = archivos.filter(f => /\.(jpg|jpeg|png|gif|webp|heic)$/i.test(f.name));
-  const otrosArchivos = archivos.filter(f => !/\.(jpg|jpeg|png|gif|webp|heic)$/i.test(f.name));
+// ─── DOCUMENTOS PARA IMPRIMIR (Entregas, Avance de Obra, Materiales) ──────────
+// Todos con la misma base: encabezado blanco con el logo y la franja de colores de AIXA, tipografía Inter
+// (Arial si no está), datos en grilla, tablas con líneas finas y el mismo pie. Pensados para leerse
+// también impresos en blanco y negro: los estados van en texto, sin etiquetas de colores.
+const AIXA = { verde: "#3BB34A", naranja: "#F8AB13", celeste: "#3CC2DA", tinta: "#111318" };
+const escHTML = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const hoyLargo = () => new Date().toLocaleDateString("es-AR", { day: "2-digit", month: "long", year: "numeric" });
 
-  const b64Fotos = await Promise.all(fotos.map(async f => {
-    const b64 = await imgToBase64(f.url);
-    return b64 ? { ...f, b64 } : null;
-  }));
-  const fotosEmb = b64Fotos.filter(Boolean);
-
-  const fotosHTML = fotosEmb.length === 0
-    ? '<p style="color:#94a3b8;font-size:13px;text-align:center">Sin fotos para este día.</p>'
-    : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;align-items:start">${fotosEmb.map(f=>`<div style="border-radius:8px;overflow:hidden;border:1px solid #e2e8f0;page-break-inside:avoid;break-inside:avoid"><div style="background:#f1f5f9;display:flex;align-items:center;justify-content:center"><img src="${f.b64}" style="display:block;max-width:100%;max-height:115mm;height:auto"/></div><div style="padding:5px 8px;background:#f8fafc;font-size:10px;color:#64748b">${f.name}</div></div>`).join('')}</div>`;
-
-  const otrosHTML = otrosArchivos.length > 0
-    ? `<div style="margin-top:14px">${otrosArchivos.map(f=>`<div style="padding:8px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:12px;color:#475569;margin-bottom:4px">${f.name}</div>`).join('')}</div>` : '';
-
-  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Avance de Obra – ${dia.fecha ? formatDate(dia.fecha) : ''}</title>
-<style>@page{margin:18mm 15mm}body{font-family:'Segoe UI',system-ui,sans-serif;color:#1e293b;margin:0}
-.cover{background:linear-gradient(135deg,#1A2B4A 0%,#2563EB 100%);color:#fff;padding:36px 48px}
-.cover h1{font-size:24px;margin:0 0 4px;font-weight:800}.cover .sub{font-size:13px;opacity:.75;margin-bottom:20px}
-.cover-grid{display:flex;gap:16px;flex-wrap:wrap}.citem{background:rgba(255,255,255,.13);border-radius:8px;padding:10px 16px}
-.citem .lbl{font-size:10px;text-transform:uppercase;letter-spacing:1px;opacity:.7;margin-bottom:2px}.citem .val{font-size:16px;font-weight:700}
-.body{padding:28px 40px}.sec-t{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:#94a3b8;border-bottom:2px solid #e2e8f0;padding-bottom:8px;margin-bottom:14px;font-weight:700}
-.campo{margin-bottom:18px}.campo .lbl{font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}.campo .val{font-size:14px;color:#1e293b;line-height:1.6;white-space:pre-line}
-.footer{margin-top:32px;padding-top:12px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;font-size:11px;color:#94a3b8}
-</style></head><body>
-<div class="cover">
-  <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;opacity:.6;margin-bottom:12px">Obras Grupo Aixa S.A.</div>
-  <h1>Avance de Obra</h1>
-  <div class="sub">${obra.nombre}${obra.direccion ? ` — ${obra.direccion}` : ''}</div>
-  <div class="cover-grid">
-    ${obra.fecha_entrega ? `<div class="citem"><div class="lbl">Entrega pactada</div><div class="val">${formatDate(obra.fecha_entrega)}</div></div>` : ''}
-    <div class="citem"><div class="lbl">Fecha del día</div><div class="val">${dia.fecha ? formatDate(dia.fecha) : '—'}</div></div>
-    ${obra.finalizada ? '<div class="citem"><div class="lbl">Estado</div><div class="val">Finalizada</div></div>' : ''}
-  </div>
-</div>
-<div class="body">
-  <div style="margin-bottom:24px">
-    <div class="sec-t">Detalle del día</div>
-    <div class="campo"><div class="lbl">Fecha</div><div class="val">${dia.fecha ? formatDate(dia.fecha) : '—'}</div></div>
-    <div class="campo"><div class="lbl">Operarios</div><div class="val">${dia.operarios || '—'}</div></div>
-    <div class="campo"><div class="lbl">Detalle de trabajo</div><div class="val">${dia.detalle || '—'}</div></div>
-  </div>
-  <div style="margin-bottom:24px">
-    <div class="sec-t">Fotos (${fotosEmb.length})</div>
-    ${fotosHTML}${otrosHTML}
-  </div>
-  <div class="footer"><span>Obras Grupo Aixa S.A. — Avance de Obra</span><span>Generado: ${ahora}</span></div>
-</div></body></html>`;
-  const win = window.open("","_blank");
-  if (win) { win.document.write(html); win.document.close(); setTimeout(()=>win.print(),900); }
+let logoB64 = null;
+async function logoAixa() {
+  if (!logoB64) logoB64 = await imgToBase64(`${window.location.origin}${LOGO_AIXA}`);
+  return logoB64 || `${window.location.origin}${LOGO_AIXA}`;
 }
 
-export function generarPDFMateriales(lista, entrega) {
-  const ahora = new Date().toLocaleDateString("es-AR",{day:"2-digit",month:"long",year:"numeric"});
+const CSS_DOC = `
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:'Inter','Helvetica Neue',Arial,sans-serif;color:#1F2329;font-size:12px;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hoja{max-width:820px;margin:0 auto;padding:0 0 24px}
+.hoja.ancha{max-width:none}
+.enc{display:flex;align-items:center;gap:16px;padding:22px 0 16px}
+.enc img{width:52px;height:52px;border-radius:2px;display:block}
+.enc .emp{flex:1;min-width:0}
+.enc .emp b{display:block;font-size:13px;font-weight:700;color:${AIXA.tinta};letter-spacing:.2px}
+.enc .emp span{display:block;font-size:10.5px;color:#6B7280}
+.enc .doc{text-align:right}
+.enc .doc b{display:block;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${AIXA.tinta}}
+.enc .doc span{display:block;font-size:10.5px;color:#6B7280}
+.franja{height:4px;display:flex}
+.franja i{flex:1}
+.franja i:nth-child(1){background:${AIXA.verde}}.franja i:nth-child(2){background:${AIXA.naranja}}.franja i:nth-child(3){background:${AIXA.celeste}}
+h1{font-size:22px;font-weight:700;color:${AIXA.tinta};margin:22px 0 2px;letter-spacing:-.2px;line-height:1.25}
+.sub{font-size:12px;color:#4B5563;margin:0 0 18px}
+.datos{display:grid;grid-template-columns:repeat(var(--cols,4),1fr);border:1px solid #D9DDE2;border-radius:4px;margin-bottom:22px}
+.datos div{padding:9px 12px;border-right:1px solid #D9DDE2}
+.datos div:last-child{border-right:0}
+.datos small{display:block;font-size:9.5px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:#6B7280;margin-bottom:2px}
+.datos strong{font-size:13px;font-weight:600;color:${AIXA.tinta}}
+h2{font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${AIXA.tinta};margin:24px 0 8px;padding-bottom:6px;border-bottom:1.5px solid ${AIXA.tinta}}
+h2 em{font-style:normal;font-weight:500;color:#6B7280;letter-spacing:.4px;text-transform:none;margin-left:6px}
+table{width:100%;border-collapse:collapse}
+th{font-size:9.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:#4B5563;text-align:left;padding:7px 8px;border-bottom:1px solid #B8BEC6;background:#F3F4F6}
+td{padding:7px 8px;border-bottom:1px solid #E5E7EB;vertical-align:top}
+tr{page-break-inside:avoid;break-inside:avoid}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.chk{width:34px;text-align:center}
+.casilla{display:inline-block;width:14px;height:14px;border:1.2px solid #4B5563;border-radius:2px}
+.gris{color:#6B7280}
+.peq{font-size:10.5px}
+.vacio{color:#6B7280;font-style:italic;padding:8px 0}
+.nota{border-left:3px solid #B8BEC6;padding:8px 12px;margin:16px 0;background:#F7F8F9;white-space:pre-line}
+.nota b{display:block;font-size:9.5px;letter-spacing:.8px;text-transform:uppercase;color:#4B5563;margin-bottom:2px}
+.aviso{border:1px solid #D9DDE2;border-left:3px solid ${AIXA.tinta};padding:9px 12px;margin:0 0 18px}
+.aviso b{display:block;margin-bottom:3px}
+.estado{font-weight:600;white-space:nowrap}
+.estado.ok{color:#1F7A2E}.estado.warn{color:#8A5A00}.estado.bad{color:#B42318}.estado.info{color:#0B6378}
+.firmas{display:flex;gap:48px;margin-top:56px;page-break-inside:avoid}
+.firmas div{flex:1;border-top:1px solid ${AIXA.tinta};padding-top:6px;font-size:10px;letter-spacing:.8px;text-transform:uppercase;color:#4B5563}
+.fotos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fotos figure{margin:0;border:1px solid #D9DDE2;page-break-inside:avoid;break-inside:avoid}
+.fotos img{display:block;width:100%;max-height:110mm;object-fit:contain;background:#F3F4F6}
+.fotos figcaption{font-size:9.5px;color:#6B7280;padding:4px 8px;border-top:1px solid #E5E7EB}
+.pie{display:flex;justify-content:space-between;margin-top:32px;padding-top:8px;border-top:1px solid #D9DDE2;font-size:9.5px;color:#6B7280}
+@page{size:A4;margin:14mm 14mm 14mm}
+@page ancha{size:A4 landscape;margin:10mm}
+.hoja.ancha{page:ancha}
+@media screen{body{background:#E5E7EB}.hoja{background:#fff;padding:0 28px 28px;margin:16px auto;box-shadow:0 1px 6px rgba(0,0,0,.15)}.hoja.ancha{max-width:1120px}}
+`;
+
+// Abre la ventana ya (si no, el navegador la bloquea) y devuelve con qué completarla
+function abrirDocumento() {
+  const win = window.open("", "_blank");
+  if (!win) { avisar("El navegador bloqueó la ventana del PDF. Permití las ventanas emergentes para MaderoGest.", { tipo: "aviso" }); return null; }
+  win.document.write(`<p style="font-family:Arial,sans-serif;color:#6B7280;padding:40px">Preparando el documento…</p>`);
+  return win;
+}
+// Arma la hoja con el encabezado de AIXA y la imprime cuando cargó la tipografía
+async function escribirDocumento(win, { titulo, tipo, nombre, sub, datos = [], cuerpo, ancha = false }) {
+  const logo = await logoAixa();
+  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${escHTML(titulo)}</title><style>${CSS_DOC}</style></head><body>
+<div class="hoja${ancha ? " ancha" : ""}">
+  <div class="enc"><img src="${logo}" alt="AIXA"><div class="emp"><b>Obras Grupo Aixa S.A.</b><span>MaderoGest · Gestión de obras</span></div>
+    <div class="doc"><b>${escHTML(tipo)}</b><span>${hoyLargo()}</span></div></div>
+  <div class="franja"><i></i><i></i><i></i></div>
+  <h1>${escHTML(nombre)}</h1>${sub ? `<p class="sub">${escHTML(sub)}</p>` : ""}
+  ${datos.length ? `<div class="datos" style="--cols:${datos.length}">${datos.map(d => `<div><small>${escHTML(d[0])}</small><strong>${escHTML(d[1])}</strong></div>`).join("")}</div>` : ""}
+  ${cuerpo}
+  <div class="pie"><span>Obras Grupo Aixa S.A. · ${escHTML(tipo)}</span><span>Generado el ${hoyLargo()}</span></div>
+</div></body></html>`;
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+  const imprimir = () => setTimeout(() => win.print(), 250);
+  try { (win.document.fonts?.ready || Promise.resolve()).then(imprimir, imprimir); } catch { imprimir(); }
+}
+
+// ─── ENTREGA: orden de entrega con casillas para tildar y firmas ──────────────
+export async function generarPDF(obra) {
+  const win = abrirDocumento();
+  if (!win) return;
+  const dias = obra.fecha ? diasRestantes(obra.fecha) : null;
+  let agregados = [];
+  try { agregados = await getAgregados(obra.id) || []; } catch (e) { console.error("No se pudieron leer los agregados:", e); }
+  const muebles = normalizarMuebles(obra.muebles || []);
+  const unidades = muebles.reduce((a, m) => a + (Number(m.cantidad) || 1), 0);
+  const plazo = obra.estado === "terminado" ? "Entregada" : dias == null ? "Sin fecha" : dias < 0 ? `Vencida hace ${-dias} día${dias === -1 ? "" : "s"}` : dias === 0 ? "Hoy" : `En ${dias} día${dias === 1 ? "" : "s"}`;
+  const filasMuebles = muebles.map(m => `<tr><td>${escHTML(m.nombre)}${m.tanda ? ` <span class="gris peq">· ${escHTML(m.tanda)}</span>` : ""}</td><td class="num">${Number(m.cantidad) || 1}</td><td class="chk"><span class="casilla"></span></td></tr>`).join("");
+  const filasAgregados = agregados.map(a => `<tr><td>${escHTML(a.articulo)}</td><td class="num">${escHTML(a.cantidad)}${a.unidad ? ` ${escHTML(a.unidad)}` : ""}</td><td class="chk"><span class="casilla"></span></td></tr>`).join("");
+  const cuerpo = `
+  <h2>Muebles<em>${muebles.length} ítem${muebles.length !== 1 ? "s" : ""} · ${unidades} unidad${unidades !== 1 ? "es" : ""}</em></h2>
+  ${muebles.length ? `<table><thead><tr><th>Mueble</th><th class="num">Cant.</th><th class="chk">OK</th></tr></thead><tbody>${filasMuebles}</tbody></table>` : `<p class="vacio">Sin muebles cargados.</p>`}
+  <h2>Agregados<em>${agregados.length} ítem${agregados.length !== 1 ? "s" : ""}</em></h2>
+  ${agregados.length ? `<table><thead><tr><th>Artículo</th><th class="num">Cant.</th><th class="chk">OK</th></tr></thead><tbody>${filasAgregados}</tbody></table>` : `<p class="vacio">Sin agregados.</p>`}
+  ${obra.notas ? `<div class="nota"><b>Notas</b>${escHTML(obra.notas)}</div>` : ""}
+  <div class="firmas"><div>Responsable de entrega</div><div>Recibí conforme (cliente)</div><div>Aclaración y fecha</div></div>`;
+  await escribirDocumento(win, {
+    titulo: `Orden de entrega – ${obra.nombre}`, tipo: "Orden de entrega", nombre: obra.nombre,
+    datos: [["Lugar", obra.lugar || "—"], ["Fecha de entrega", obra.fecha ? formatDate(obra.fecha) : "Sin fecha"], ["Plazo", plazo], ["Estado", ESTADO_LABELS[obra.estado] || "—"]],
+    cuerpo,
+  });
+}
+
+// ─── AVANCE DE OBRA: un día de trabajo con sus fotos ──────────────────────────
+export async function generarPDFDiaAvance(obra, dia) {
+  const win = abrirDocumento();
+  if (!win) return;
+  const archivos = dia.archivos || [];
+  const esFoto = f => /\.(jpg|jpeg|png|gif|webp|heic)$/i.test(f.name || "");
+  const fotos = (await Promise.all(archivos.filter(esFoto).map(async f => { const b64 = await imgToBase64(f.url); return b64 ? { ...f, b64 } : null; }))).filter(Boolean);
+  const otros = archivos.filter(f => !esFoto(f));
+  const cuerpo = `
+  <h2>Trabajo realizado</h2>
+  <table><tbody>
+    <tr><td style="width:140px" class="gris">Operarios</td><td>${escHTML(dia.operarios || "—")}</td></tr>
+    <tr><td class="gris">Detalle</td><td style="white-space:pre-line">${escHTML(dia.detalle || "—")}</td></tr>
+  </tbody></table>
+  <h2>Fotos<em>${fotos.length}</em></h2>
+  ${fotos.length ? `<div class="fotos">${fotos.map(f => `<figure><img src="${f.b64}" alt=""><figcaption>${escHTML(f.name)}</figcaption></figure>`).join("")}</div>` : `<p class="vacio">Sin fotos para este día.</p>`}
+  ${otros.length ? `<h2>Otros archivos<em>${otros.length}</em></h2><table><tbody>${otros.map(f => `<tr><td>${escHTML(f.name)}</td></tr>`).join("")}</tbody></table>` : ""}`;
+  await escribirDocumento(win, {
+    titulo: `Avance de obra – ${obra.nombre} – ${dia.fecha ? formatDate(dia.fecha) : ""}`, tipo: "Avance de obra", nombre: obra.nombre, sub: obra.direccion || "",
+    datos: [["Fecha del día", dia.fecha ? formatDate(dia.fecha) : "—"], ["Entrega pactada", obra.fecha_entrega ? formatDate(obra.fecha_entrega) : "—"], ["Estado de la obra", obra.finalizada ? "Finalizada" : "En curso"]],
+    cuerpo,
+  });
+}
+
+// ─── MATERIALES: lista completa con su estado (hoja apaisada) ─────────────────
+const CLASE_ESTADO_MAT = { stock: "info", recibido: "ok", pedido: "warn", parcial: "bad", pendiente: "bad" };
+export async function generarPDFMateriales(lista, entrega) {
+  const win = abrirDocumento();
+  if (!win) return;
   const items = lista.items || [];
   const r = resumenMateriales(items);
-  const rowsHTML = items.map((it,i) => {
+  const filas = items.map(it => {
     const est = it.estado || "pendiente";
-    const ec = ESTADO_MAT_COLORS[est] || ESTADO_MAT_COLORS.pendiente;
-    const medidas = [it.largo&&`L:${it.largo}`, it.ancho&&`An:${it.ancho}`, it.espesor&&`Esp:${it.espesor}`].filter(Boolean).join(" × ");
-    const seg = [it.orden_pedido&&`Ped: ${it.orden_pedido}`, it.numero_remito&&`Rem: ${it.numero_remito}`].filter(Boolean).join("<br>");
-    const estTxt = est === "parcial" && it.cantidad_recibida ? `Llegó incompleto (${it.cantidad_recibida} de ${it.cantidad||'?'})` : ESTADOS_MAT[est];
-    return `<tr style="background:${i%2===0?'#f8fafc':'#ffffff'}">
-      <td style="padding:8px 10px;font-size:12px;color:#1e293b;font-weight:500;border-bottom:1px solid #e2e8f0">${it.nombre||'—'}</td>
-      <td style="padding:8px 10px;font-size:11px;color:#475569;border-bottom:1px solid #e2e8f0">${it.tipo||'—'}</td>
-      <td style="padding:8px 10px;font-size:12px;color:#1e293b;font-weight:600;text-align:center;border-bottom:1px solid #e2e8f0">${it.cantidad||'—'} ${it.unidad||''}</td>
-      <td style="padding:8px 10px;font-size:11px;color:#475569;border-bottom:1px solid #e2e8f0">${medidas||'—'}</td>
-      <td style="padding:8px 10px;font-size:11px;color:#475569;border-bottom:1px solid #e2e8f0">${it.color||'—'}</td>
-      <td style="padding:8px 10px;font-size:11px;color:#475569;border-bottom:1px solid #e2e8f0">${it.terminacion||'—'}</td>
-      <td style="padding:8px 10px;font-size:11px;color:#475569;border-bottom:1px solid #e2e8f0">${[it.marca,it.proveedor].filter(Boolean).join(' / ')||'—'}</td>
-      <td style="padding:8px 10px;font-size:10px;border-bottom:1px solid #e2e8f0"><span style="background:${ec.bg};color:${ec.text};border:1px solid ${ec.border};border-radius:4px;padding:2px 6px;font-weight:600;white-space:nowrap">${estTxt}</span></td>
-      <td style="padding:8px 10px;font-size:10px;color:#475569;border-bottom:1px solid #e2e8f0">${seg||'—'}</td>
-      <td style="padding:8px 10px;font-size:10px;color:#94a3b8;border-bottom:1px solid #e2e8f0">${it.notas||''}</td>
+    const medidas = [it.largo && `L ${it.largo}`, it.ancho && `An ${it.ancho}`, it.espesor && `Esp ${it.espesor}`].filter(Boolean).join(" × ");
+    const seg = [it.orden_pedido && `Ped. ${it.orden_pedido}`, it.numero_remito && `Rem. ${it.numero_remito}`].filter(Boolean).map(escHTML).join("<br>");
+    const estTxt = est === "parcial" && it.cantidad_recibida ? `Llegó ${it.cantidad_recibida} de ${it.cantidad || "?"}` : ESTADOS_MAT[est];
+    return `<tr>
+      <td><b style="font-weight:600">${escHTML(it.nombre || "—")}</b>${it.notas ? `<div class="gris peq">${escHTML(it.notas)}</div>` : ""}</td>
+      <td>${escHTML(it.tipo || "—")}</td>
+      <td class="num">${escHTML([it.cantidad, it.unidad].filter(Boolean).join(" ") || "—")}</td>
+      <td>${escHTML(medidas || "—")}</td>
+      <td>${escHTML([it.color, it.terminacion].filter(Boolean).join(" · ") || "—")}</td>
+      <td>${escHTML([it.marca, it.proveedor].filter(Boolean).join(" / ") || "—")}</td>
+      <td><span class="estado ${CLASE_ESTADO_MAT[est] || ""}">${escHTML(estTxt)}</span></td>
+      <td class="peq">${seg || "—"}</td>
     </tr>`;
   }).join("");
-  const faltantesHTML = items.length === 0 ? '' : r.completo
-    ? `<div style="background:#ecfdf5;border-left:4px solid #059669;padding:12px 16px;border-radius:0 8px 8px 0;margin-bottom:18px;font-size:13px;color:#065f46"><strong>Están todos los materiales</strong> (${r.stock} en stock, ${r.recibidos} recibidos).</div>`
-    : `<div style="background:#fef2f2;border-left:4px solid #dc2626;padding:12px 16px;border-radius:0 8px 8px 0;margin-bottom:18px;font-size:12px;color:#7f1d1d">
-        <strong style="font-size:13px">Faltan materiales</strong>
-        ${r.faltaPedir.length ? `<div style="margin-top:6px"><strong>Falta pedir (${r.faltaPedir.length}):</strong> ${r.faltaPedir.map(detalleFaltante).join(' · ')}</div>` : ''}
-        ${r.faltaRecibir.length ? `<div style="margin-top:4px"><strong>Falta recibir (${r.faltaRecibir.length}):</strong> ${r.faltaRecibir.map(detalleFaltante).join(' · ')}</div>` : ''}
-      </div>`;
-
-  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Materiales – ${lista.obra_nombre}</title>
-<style>@page{size:A4 landscape;margin:12mm 10mm}body{font-family:'Segoe UI',system-ui,sans-serif;color:#1e293b;margin:0;font-size:13px}
-.cover{background:linear-gradient(135deg,#1A2B4A 0%,#0F766E 100%);color:#fff;padding:30px 40px}
-.cover h1{font-size:26px;margin:0 0 6px;font-weight:800}.cover .sub{font-size:13px;opacity:.75;margin-bottom:18px}
-.cover-grid{display:flex;gap:16px;flex-wrap:wrap}.cover-item{background:rgba(255,255,255,.13);border-radius:8px;padding:10px 16px}
-.cover-item .lbl{font-size:10px;text-transform:uppercase;letter-spacing:1px;opacity:.7;margin-bottom:3px}
-.cover-item .val{font-size:20px;font-weight:800}
-.body{padding:22px 30px}
-table{width:100%;border-collapse:collapse;margin-top:8px}
-th{background:#1A2B4A;color:#fff;padding:9px 10px;font-size:10px;text-transform:uppercase;letter-spacing:.5px;text-align:left;font-weight:700}
-tr{page-break-inside:avoid}
-.footer{margin-top:28px;padding-top:12px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;font-size:11px;color:#94a3b8}
-.nota{background:#fffbeb;border-left:4px solid #d97706;padding:12px 16px;border-radius:0 8px 8px 0;margin-bottom:18px;font-size:13px}
-</style></head><body>
-<div class="cover">
-  <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;opacity:.6;margin-bottom:12px">Obras Grupo Aixa S.A.</div>
-  <h1>Lista de Materiales</h1>
-  <div class="sub">${lista.obra_nombre}${lista.obra_lugar?` — ${lista.obra_lugar}`:''}</div>
-  <div class="cover-grid">
-    <div class="cover-item"><div class="lbl">Total ítems</div><div class="val">${items.length}</div></div>
-    <div class="cover-item"><div class="lbl">En stock</div><div class="val">${r.stock}</div></div>
-    <div class="cover-item"><div class="lbl">Recibidos</div><div class="val">${r.recibidos}</div></div>
-    <div class="cover-item"><div class="lbl">Falta pedir</div><div class="val">${r.faltaPedir.length}</div></div>
-    <div class="cover-item"><div class="lbl">Falta recibir</div><div class="val">${r.faltaRecibir.length}</div></div>
-    ${entrega?.fecha?`<div class="cover-item"><div class="lbl">Entrega</div><div class="val" style="font-size:14px">${fmtDateAixa(entrega.fecha)}</div></div>`:''}
-    <div class="cover-item"><div class="lbl">Fecha</div><div class="val" style="font-size:14px">${ahora}</div></div>
-  </div>
-</div>
-<div class="body">
-  ${faltantesHTML}
-  ${lista.notas?`<div class="nota"><strong>Notas:</strong> ${lista.notas}</div>`:''}
-  ${items.length===0?'<p style="color:#94a3b8;text-align:center;padding:40px 0">Sin materiales cargados.</p>':`
-  <table>
-    <thead><tr>
-      <th>Descripción</th><th>Tipo</th><th>Cantidad</th><th>Medidas</th>
-      <th>Color</th><th>Terminación</th><th>Marca / Proveedor</th><th>Estado</th><th>Pedido / Remito</th><th>Notas</th>
-    </tr></thead>
-    <tbody>${rowsHTML}</tbody>
-  </table>`}
-  <div class="footer"><span>Obras Grupo Aixa S.A. — Lista de materiales</span><span>Generado: ${ahora}</span></div>
-</div></body></html>`;
-  const win = window.open("","_blank");
-  if (win) { win.document.write(html); win.document.close(); setTimeout(()=>win.print(),600); }
+  const faltantes = !items.length ? "" : r.completo
+    ? `<div class="aviso"><b>Están todos los materiales</b>${r.stock} en stock y ${r.recibidos} recibidos.</div>`
+    : `<div class="aviso"><b>Faltan materiales</b>
+        ${r.faltaPedir.length ? `<div><span class="gris">Falta pedir (${r.faltaPedir.length}):</span> ${r.faltaPedir.map(i => escHTML(detalleFaltante(i))).join(" · ")}</div>` : ""}
+        ${r.faltaRecibir.length ? `<div><span class="gris">Falta recibir (${r.faltaRecibir.length}):</span> ${r.faltaRecibir.map(i => escHTML(detalleFaltante(i))).join(" · ")}</div>` : ""}</div>`;
+  const cuerpo = `
+  ${faltantes}
+  ${lista.notas ? `<div class="nota"><b>Notas</b>${escHTML(lista.notas)}</div>` : ""}
+  <h2>Materiales<em>${items.length} ítem${items.length !== 1 ? "s" : ""}</em></h2>
+  ${items.length ? `<table><thead><tr><th>Descripción</th><th>Tipo</th><th class="num">Cantidad</th><th>Medidas</th><th>Color / terminación</th><th>Marca / proveedor</th><th>Estado</th><th>Pedido / remito</th></tr></thead><tbody>${filas}</tbody></table>` : `<p class="vacio">Sin materiales cargados.</p>`}`;
+  await escribirDocumento(win, {
+    titulo: `Materiales – ${lista.obra_nombre}`, tipo: "Lista de materiales", nombre: lista.obra_nombre, sub: lista.obra_lugar || "", ancha: true,
+    datos: [["Ítems", String(items.length)], ["En stock", String(r.stock)], ["Recibidos", String(r.recibidos)], ["Falta pedir", String(r.faltaPedir.length)], ["Falta recibir", String(r.faltaRecibir.length)], ["Entrega", entrega?.fecha ? fmtDateAixa(entrega.fecha) : "—"]],
+    cuerpo,
+  });
 }
