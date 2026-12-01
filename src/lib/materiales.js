@@ -1,5 +1,6 @@
 // Materiales: estados, resúmenes y alertas
 import { diasHastaFecha } from "./formato.js";
+import { proximasPorObra } from "./riesgo.js";
 
 export const MATERIAL_ESTADOS = [
   { id: "pendiente", label: "Falta pedir",   color: "#DC2626" },
@@ -30,14 +31,31 @@ export function resumenMateriales(items = []) {
   return { faltaPedir, faltaRecibir, stock: items.filter(i => i.estado === "stock").length, recibidos: items.filter(i => i.estado === "recibido").length, completo: items.length > 0 && faltaPedir.length === 0 && faltaRecibir.length === 0 };
 }
 export function normNombreObra(s) { return (s || "").trim().toLowerCase().replace(/\s+/g, " "); }
-// Obra de Entregas asociada a una lista de materiales: por id, o por nombre si se creó por separado
-export function entregaDeLista(lista, obras = []) {
-  return obras.find(o => o.id === lista.obra_id) || obras.find(o => normNombreObra(o.nombre) === normNombreObra(lista.obra_nombre)) || null;
+// Cada entrega tiene su lista de materiales (obra_id = id de la entrega). Además cada obra puede tener
+// una lista "general" (obra_id = id de la obra, tabla proyectos) con lo que no es de una entrega en particular.
+export function esListaGeneral(lista, proyectos = [], obras = []) {
+  if (!lista?.obra_id) return false;
+  return proyectos.some(p => p.id === lista.obra_id) || (!obras.some(o => o.id === lista.obra_id) && obras.some(o => o.proyecto_id === lista.obra_id));
+}
+// Entrega de Entregas asociada a una lista de materiales: por id, o por nombre si se creó por separado.
+// Para la lista general de una obra: su próxima entrega pendiente (con esa fecha avisa).
+export function entregaDeLista(lista, obras = [], proyectos = []) {
+  const propia = obras.find(o => o.id === lista.obra_id);
+  if (propia) return propia;
+  if (esListaGeneral(lista, proyectos, obras)) return proximasPorObra(obras).get(lista.obra_id) || null;
+  return obras.find(o => normNombreObra(o.nombre) === normNombreObra(lista.obra_nombre)) || null;
+}
+// Si lo reservado en el pañol para la lista ya se descontó: su entrega está entregada; la lista general,
+// cuando se entregó cualquier entrega de la obra
+export function listaEntregada(lista, entregas = []) {
+  const propia = entregas.find(o => o.id === lista.obra_id);
+  if (propia) return propia.estado === "terminado";
+  return entregas.some(o => o.proyecto_id === lista.obra_id && o.estado === "terminado");
 }
 // Obras con entrega en ≤ DIAS_ALERTA_MAT días (o vencida) a las que les falta algún material
-export function alertasMateriales(listas = [], obras = []) {
+export function alertasMateriales(listas = [], obras = [], proyectos = []) {
   return listas.map(l => {
-    const entrega = entregaDeLista(l, obras);
+    const entrega = entregaDeLista(l, obras, proyectos);
     if (!entrega || entrega.estado === "terminado" || !entrega.fecha) return null;
     const dias = diasHastaFecha(entrega.fecha);
     const r = resumenMateriales(l.items || []);

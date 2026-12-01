@@ -147,6 +147,8 @@ export async function renombrarObra(proyectoId, { nombre, lugar, orden_trabajo }
     await sincronizarEntrega(upd);
   }
   await sbFetch(`obras_aceptadas?proyecto_id=eq.${proyectoId}`, { method: "PATCH", body: JSON.stringify({ nombre: obra.nombre, updated_at: new Date().toISOString() }) });
+  // Materiales generales de la obra
+  await sbFetch(`materiales?obra_id=eq.${proyectoId}`, { method: "PATCH", body: JSON.stringify({ obra_nombre: obra.nombre, obra_lugar: obra.lugar }) });
   return obra;
 }
 
@@ -197,17 +199,28 @@ export async function eliminarEntregaDefinitiva(id) {
     await sbFetch(`fichas_tecnicas?obra_id=eq.${a.id}`, { method: "DELETE" }).catch(() => {});
     await deleteObraAvanceById(a.id);
   }
-  for (const m of (await sbFetch(`materiales?obra_id=eq.${id}&select=id`)) || []) { await borrarCarpetaStorage(`materiales-import/${m.id}`); await borrarCarpetaStorage(`materiales/${m.id}`); }
-  await sbFetch(`materiales?obra_id=eq.${id}`, { method: "DELETE" });
+  await eliminarListasMateriales(id);
   await sbFetch(`cobros?obra_id=eq.${id}`, { method: "DELETE" });
   await sbFetch(`avance_obras?obra_id=eq.${id}`, { method: "DELETE" });
   await sbFetch(`agregados?obra_id=eq.${id}`, { method: "DELETE" });
   await deleteObra(id);
 }
 
-// Eliminación definitiva de una obra: sus entregas, sus obras aceptadas vinculadas y la obra
+// Borra las listas de materiales con ese obra_id (de una entrega, o la general de una obra) y sus archivos.
+// Se borran los archivos de sus materiales y no la carpeta entera: un material que se pasó a otra
+// lista de la obra conserva sus archivos en la carpeta de la lista donde se cargó.
+export async function eliminarListasMateriales(obraId) {
+  for (const m of (await sbFetch(`materiales?obra_id=eq.${obraId}&select=id,items`)) || []) {
+    await borrarCarpetaStorage(`materiales-import/${m.id}`);
+    for (const it of m.items || []) await borrarArchivos(it.archivos);
+  }
+  await sbFetch(`materiales?obra_id=eq.${obraId}`, { method: "DELETE" });
+}
+
+// Eliminación definitiva de una obra: sus entregas, sus materiales generales, sus obras aceptadas vinculadas y la obra
 export async function eliminarObraDefinitiva(proyectoId, entregaIds) {
   for (const id of entregaIds) await eliminarEntregaDefinitiva(id);
+  await eliminarListasMateriales(proyectoId);
   for (const a of (await sbFetch(`obras_aceptadas?proyecto_id=eq.${proyectoId}`)) || []) {
     await borrarArchivos(a.archivos);
     await deleteObraAceptadaById(a.id);

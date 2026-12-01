@@ -191,21 +191,23 @@ export async function conciliar(db, st) {
   const [{ data: listas, error: e1 }, { data: entregas, error: e2 }, { data: proyectos, error: e3 }] = await Promise.all([
     db.from("materiales").select("id, obra_id, obra_nombre, items"),
     db.from("obras").select("id, nombre, estado, archivada, proyecto_id"),
-    db.from("proyectos").select("id, orden_trabajo"),
+    db.from("proyectos").select("id, nombre, orden_trabajo, archivada"),
   ]);
   if (e1 || e2 || e3) throw new Error((e1 || e2 || e3).message);
   const entregaPorId = new Map(entregas.map(e => [e.id, e]));
-  const otPorProyecto = new Map(proyectos.map(p => [p.id, p.orden_trabajo]));
+  const proyectoPorId = new Map(proyectos.map(p => [p.id, p]));
   const deseadas = [], vivas = [], terminadas = [];
   for (const l of listas) {
     const listaId = String(l.id);
     vivas.push(listaId);
     const e = l.obra_id ? entregaPorId.get(l.obra_id) : null;
-    const terminada = e?.estado === "terminado";
+    // Lista general de la obra: se descuenta con la primera entrega de la obra que se marca entregada
+    const general = !e && l.obra_id ? proyectoPorId.get(l.obra_id) : null;
+    const terminada = general ? entregas.some(x => x.proyecto_id === general.id && x.estado === "terminado") : e?.estado === "terminado";
     if (terminada) terminadas.push(listaId);
-    if (e?.archivada && !terminada) continue;     // archivada sin entregar: se libera lo reservado
-    const ot = e ? otPorProyecto.get(e.proyecto_id) : null;
-    const obraNombre = `${e?.nombre || l.obra_nombre || "Obra"}${ot ? ` (OT ${ot})` : ""}`;
+    if ((general ? general.archivada : e?.archivada) && !terminada) continue;     // archivada sin entregar: se libera lo reservado
+    const ot = general ? general.orden_trabajo : e ? proyectoPorId.get(e.proyecto_id)?.orden_trabajo : null;
+    const obraNombre = `${general ? `${general.nombre} (general)` : e?.nombre || l.obra_nombre || "Obra"}${ot ? ` (OT ${ot})` : ""}`;
     for (const it of l.items || []) {
       const ref = it.stock_ref;
       if (it.estado !== "stock" || !ref?.codigo) continue;

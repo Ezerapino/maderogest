@@ -68,6 +68,18 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
     return guardar(() => dia ? updateDiaAvance(dia.id, form) : insertDiaAvance({ ...form, obra_id: oa.id, archivos: [] }), "No se pudo guardar el día");
   }
 
+  // Materiales generales de la obra (no son de una entrega en particular): la lista se crea al agregar el primero
+  async function agregarMaterialGeneral(general) {
+    let lista = general;
+    if (!lista) {
+      setOcupado(true);
+      try { [lista] = await insertMaterial({ obra_id: p.id, obra_nombre: p.nombre, obra_lugar: p.lugar || "", items: [], notas: "" }); setRecarga(n => n + 1); }
+      catch (e) { avisar(`No se pudo crear la lista. ${e.message || ""}`, { tipo: "error" }); return; }
+      finally { setOcupado(false); }
+    }
+    setEditando({ tipo: "item", lista, item: null });
+  }
+
   // Para entregas viejas a las que les falta el registro en otra pestaña
   function crearRegistro(tipo, e) {
     const base = { obra_id: e.id, obra_nombre: e.nombre, obra_lugar: e.lugar };
@@ -82,7 +94,7 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
     (async () => {
       const [produccion, materiales, obrasAvance, aceptadas] = await Promise.all([
         pedir(ve.produccion, `avance_obras?obra_id=${lista}`),
-        pedir(ve.materiales, `materiales?obra_id=${lista}`),
+        pedir(ve.materiales, `materiales?obra_id=in.(${[...ids, p.id].map(id => `"${id}"`).join(",")})`),
         pedir(ve.obra, `obras_avance?obra_id=${lista}`),
         sbFetch(`obras_aceptadas?proyecto_id=eq.${encodeURIComponent(p.id)}&select=id,nombre,archivos`).catch(() => []),
       ]);
@@ -100,12 +112,13 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
   const pendientes = ordenadas.filter(e => e.estado !== "terminado");
   const proxima = pendientes.find(e => e.fecha);
 
+  const general = datos ? (datos.materiales || []).find(m => m.obra_id === p.id) || null : null;
   // Totales de la obra para los números de arriba
   const tot = { pct: null, faltan: 0, items: 0, ultimoDia: null };
   if (datos) {
     const prods = ordenadas.map(e => de(datos.produccion, e)).filter(Boolean);
     if (prods.length) tot.pct = Math.round(prods.reduce((s, o) => s + obraProgressAixa(o), 0) / prods.length);
-    ordenadas.forEach(e => {
+    [...ordenadas, { id: p.id }].forEach(e => {
       const items = de(datos.materiales, e)?.items || [];
       const r = resumenMateriales(items);
       tot.faltan += r.faltaPedir.length + r.faltaRecibir.length;
@@ -147,6 +160,30 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
       </div>
     );
   };
+
+  // Materiales de una lista agrupados por estado, con el estado editable y para eliminar
+  const itemsMateriales = lista => MATERIAL_ESTADOS.map(est => {
+    const grupo = (lista.items || []).filter(it => (it.estado || "pendiente") === est.id);
+    if (!grupo.length) return null;
+    return (
+      <div key={est.id} style={{ marginBottom: 10 }}>
+        <div style={{ fontSize: 11, fontWeight: 700, color: est.color, letterSpacing: 0.4, marginBottom: 4 }}>{est.label.toUpperCase()} ({grupo.length})</div>
+        {grupo.map(it => (
+          <div key={it.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#334155", padding: "4px 0", borderTop: "1px solid #F8FAFC" }}>
+            <span onClick={() => setEditando({ tipo: "item", lista, item: it })} title="Editar este material" style={{ flex: 1, minWidth: 0, cursor: "pointer" }}>
+              {detalleFaltante(it)}{it.proveedor ? <span style={{ color: "#94A3B8" }}> — {it.proveedor}</span> : ""}
+            </span>
+            <select value={it.estado || "pendiente"} disabled={ocupado} title="Cambiar estado"
+              onChange={ev => { const estado = ev.target.value; cambiarItems(lista, its => its.map(i => i.id === it.id ? { ...i, estado } : i)); }}
+              style={{ padding: "4px 6px", border: "1px solid #E2E8F0", borderRadius: 6, background: "#ffffff", color: "#334155", fontSize: 12, maxWidth: 150 }}>
+              {Object.entries(ESTADOS_MAT).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+            <button disabled={ocupado} onClick={() => eliminarItem(lista, it)} title="Eliminar" style={{ background: "none", border: "none", color: "#CBD5E1", cursor: "pointer", fontSize: 14, padding: 2 }}><Icono n="cerrar" /></button>
+          </div>
+        ))}
+      </div>
+    );
+  });
 
   return (
     <div>
@@ -233,6 +270,15 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
                   })}
                 </tbody>
               </table>
+              {ve.materiales && (general?.items || []).length > 0 && (() => {
+                const mat = resumenMateriales(general.items);
+                return <div style={{ fontSize: 12, color: "#64748B", marginTop: 10, paddingTop: 10, borderTop: "1px solid #F1F5F9" }}>
+                  <b style={{ color: "#1A2B4A" }}>Materiales generales de la obra</b> ({general.items.length}):{" "}
+                  {mat.completo ? <span style={{ color: "#059669", fontWeight: 600 }}><Icono n="check" /> Completos</span>
+                    : <span style={{ color: "#DC2626", fontWeight: 600 }}>{[mat.faltaPedir.length && `${mat.faltaPedir.length} sin pedir`, mat.faltaRecibir.length && `${mat.faltaRecibir.length} sin recibir`].filter(Boolean).join(" · ")}</span>}
+                  <span> · cuentan para la próxima entrega</span>
+                </div>;
+              })()}
             </div>
           )}
         </div>
@@ -289,38 +335,25 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
         })}
       </>)}
 
-      {solapa === "materiales" && (cargando || ordenadas.map(e => {
-        const lista = de(datos.materiales, e);
-        const items = lista?.items || [];
-        return (
-          <div key={e.id} style={tarjeta}>
-            {encabezadoEntrega(e, lista && <button disabled={ocupado} onClick={() => setEditando({ tipo: "item", lista, item: null })} style={botonAgregar}>+ Agregar material</button>)}
-            {!lista ? <>{vacio("Sin lista en Materiales.")}{botonCrear("materiales", e, "+ Crear lista de materiales")}</>
-              : !items.length ? vacio("Sin materiales cargados.") : MATERIAL_ESTADOS.map(est => {
-              const grupo = items.filter(it => (it.estado || "pendiente") === est.id);
-              if (!grupo.length) return null;
-              return (
-                <div key={est.id} style={{ marginBottom: 10 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: est.color, letterSpacing: 0.4, marginBottom: 4 }}>{est.label.toUpperCase()} ({grupo.length})</div>
-                  {grupo.map(it => (
-                    <div key={it.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#334155", padding: "4px 0", borderTop: "1px solid #F8FAFC" }}>
-                      <span onClick={() => setEditando({ tipo: "item", lista, item: it })} title="Editar este material" style={{ flex: 1, minWidth: 0, cursor: "pointer" }}>
-                        {detalleFaltante(it)}{it.proveedor ? <span style={{ color: "#94A3B8" }}> — {it.proveedor}</span> : ""}
-                      </span>
-                      <select value={it.estado || "pendiente"} disabled={ocupado} title="Cambiar estado"
-                        onChange={ev => { const estado = ev.target.value; cambiarItems(lista, its => its.map(i => i.id === it.id ? { ...i, estado } : i)); }}
-                        style={{ padding: "4px 6px", border: "1px solid #E2E8F0", borderRadius: 6, background: "#ffffff", color: "#334155", fontSize: 12, maxWidth: 150 }}>
-                        {Object.entries(ESTADOS_MAT).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                      </select>
-                      <button disabled={ocupado} onClick={() => eliminarItem(lista, it)} title="Eliminar" style={{ background: "none", border: "none", color: "#CBD5E1", cursor: "pointer", fontSize: 14, padding: 2 }}><Icono n="cerrar" /></button>
-                    </div>
-                  ))}
-                </div>
-              );
-            })}
+      {solapa === "materiales" && (cargando || <>
+        <div style={tarjeta}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+            <h3 style={{ ...subtitulo, margin: 0 }}>General de la obra <span style={{ fontWeight: 500, color: "#64748B", fontSize: 12 }}>· lo que no es de una entrega en particular{proxima ? `; avisa con la próxima entrega (${formatDate(proxima.fecha)})` : ""}</span></h3>
+            <button disabled={ocupado} onClick={() => agregarMaterialGeneral(general)} style={botonAgregar}>+ Agregar material</button>
           </div>
-        );
-      }))}
+          {!(general?.items || []).length ? vacio("Sin materiales generales cargados.") : itemsMateriales(general)}
+        </div>
+        {ordenadas.map(e => {
+          const lista = de(datos.materiales, e);
+          return (
+            <div key={e.id} style={tarjeta}>
+              {encabezadoEntrega(e, lista && <button disabled={ocupado} onClick={() => setEditando({ tipo: "item", lista, item: null })} style={botonAgregar}>+ Agregar material</button>)}
+              {!lista ? <>{vacio("Sin lista en Materiales.")}{botonCrear("materiales", e, "+ Crear lista de materiales")}</>
+                : !(lista.items || []).length ? vacio("Sin materiales cargados.") : itemsMateriales(lista)}
+            </div>
+          );
+        })}
+      </>)}
 
       {solapa === "obra" && (cargando || ordenadas.map(e => {
         const oa = de(datos.obrasAvance, e);

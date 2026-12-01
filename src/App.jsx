@@ -84,12 +84,13 @@ function Aplicacion() {
     const { activas, archivadas } = vinculoEntregas(obras);
     Promise.all([getMateriales(), getProduccionResumen()]).then(([ls, prod]) => {
       if (!vigente) return;
-      const listas = (ls || []).filter(l => !archivadas.has(l.obra_id));
-      if (sesion.rol !== "arquitecto" && sesion.rol !== "finanzas") setMatAlertCount(alertasMateriales(listas, activas).length);
+      const obrasArchivadas = new Set(proyectos.filter(p => p.archivada).map(p => p.id));
+      const listas = (ls || []).filter(l => !archivadas.has(l.obra_id) && !obrasArchivadas.has(l.obra_id));
+      if (sesion.rol !== "arquitecto" && sesion.rol !== "finanzas") setMatAlertCount(alertasMateriales(listas, activas, proyectos).length);
       setRiesgos(riesgosDeEntregas(activas, prod || [], listas, diasRestantes));
     }).catch(() => {});
     return () => { vigente = false; };
-  }, [sesion, obras, ruta.pestana]);
+  }, [sesion, obras, proyectos, ruta.pestana]);
 
   // Tareas de mantenimiento atrasadas (número rojo en la pestaña). Se lee al cambiar de pestaña;
   // estando en Mantenimiento lo actualiza la propia pestaña con el evento "mantenimiento-actualizado"
@@ -214,7 +215,7 @@ function Aplicacion() {
         {activeTab === "aceptadas" && <ObrasAceptadasModule sesion={sesion} proyectos={proyectos} recargarObras={recargarObras} />}
         {activeTab === "avance" && canSeeAvanceProduccion && <AvanceModule sesion={sesion} entregas={obras} riesgos={riesgos} abrir={abrirProduccion} />}
         {activeTab === "avance_obra" && canSeeAvanceObra && <AvanceObraModule sesion={sesion} entregas={obras} />}
-        {activeTab === "materiales" && canSeeMateriales && <MaterialesModule sesion={sesion} entregas={obras} />}
+        {activeTab === "materiales" && canSeeMateriales && <MaterialesModule sesion={sesion} entregas={obras} proyectos={proyectos} />}
         {activeTab === "mantenimiento" && canSeeMantenimiento && <MantenimientoModule sesion={sesion} />}
         {activeTab === "historial" && canSeeHistorial && <HistorialModule />}
       </main>

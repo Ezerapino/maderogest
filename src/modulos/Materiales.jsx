@@ -2,11 +2,12 @@
 import { useState, useEffect, useRef } from "react";
 import { BotonFicha, ModalElegirEntrega, SelectorVista, TablaOrdenable, UltimoAviso } from "../components/comunes.jsx";
 import { avisar, confirmar } from "../lib/avisos.js";
-import { apiFetch, borrarCarpetaStorage, contrastarConPanol, deleteFileAvance, deleteMaterialById, enviarAvisoAhora, getMateriales, getObrasAceptadas, getProductosPanol, insertMaterial, modificarFila, sincronizarPanol, subirArchivo, uploadArchivoImportacion, vinculoEntregas } from "../lib/datos.js";
+import { apiFetch, borrarCarpetaStorage, contrastarConPanol, deleteFileAvance, deleteMaterialById, enviarAvisoAhora, getMateriales, getObrasAceptadas, getProductosPanol, insertMaterial, modificarFila, sbFetch, sincronizarPanol, subirArchivo, uploadArchivoImportacion, vinculoEntregas } from "../lib/datos.js";
 import { esImagenAceptada as esImagen, formatFileSizeAceptada as fmtTam } from "../lib/aceptadas.js";
 import { VisorFotos } from "../components/VisorFotos.jsx";
 import { diasHastaFecha, fmtDateAixa, sinAcentos, textoDiasEntrega, uid } from "../lib/formato.js";
-import { CAMPOS_BUSQUEDA_MAT, DIAS_ALERTA_MAT, ESTADOS_MAT, ESTADOS_MAT_PEDIR, ESTADO_MAT_COLORS, EXT_IMPORTABLES, TERMINACIONES, TIPOS_MATERIAL, UNIDADES, alertasMateriales, detalleFaltante, entregaDeLista, extArchivo, normNombreObra, resumenMateriales } from "../lib/materiales.js";
+import { CAMPOS_BUSQUEDA_MAT, DIAS_ALERTA_MAT, ESTADOS_MAT, ESTADOS_MAT_PEDIR, ESTADO_MAT_COLORS, EXT_IMPORTABLES, TERMINACIONES, TIPOS_MATERIAL, UNIDADES, alertasMateriales, detalleFaltante, entregaDeLista, esListaGeneral, extArchivo, listaEntregada, normNombreObra, resumenMateriales } from "../lib/materiales.js";
+import { proximasPorObra } from "../lib/riesgo.js";
 import { generarPDFMateriales } from "../lib/pdf.js";
 import { CerrarConAtras } from "../lib/atras.js";
 import { Icono } from "../components/Icono.jsx";
@@ -160,11 +161,13 @@ function ImportarMaterialesIA({ lista, onClose, onAgregar }) {
   );
 }
 
-export function MaterialesModule({ sesion, entregas = [] }) {
+export function MaterialesModule({ sesion, entregas = [], proyectos = [] }) {
   const [listasTodas, setListas] = useState([]);
   const { activas: obras, archivadas, existentes } = vinculoEntregas(entregas);
-  // Lo de entregas archivadas no se muestra
-  const listas = listasTodas.filter(l => !archivadas.has(l.obra_id));
+  // Lo de entregas u obras archivadas no se muestra
+  const obrasArchivadas = new Set(proyectos.filter(p => p.archivada).map(p => p.id));
+  const listas = listasTodas.filter(l => !archivadas.has(l.obra_id) && !obrasArchivadas.has(l.obra_id));
+  const proximas = proximasPorObra(obras);
   const [cargando, setCargando] = useState(true);
   const [selected, setSelected] = useState(null);
   const [showItemModal, setShowItemModal] = useState(false);
@@ -186,6 +189,8 @@ export function MaterialesModule({ sesion, entregas = [] }) {
   const [abierto, setAbierto] = useState(null); // material desplegado (muestra sus archivos)
   const [visor, setVisor] = useState(null);
   const [contrastando, setContrastando] = useState(false);
+  const [grupoKey, setGrupoKey] = useState(null);     // obra abierta (sus secciones son las solapas del detalle)
+  const [creandoSec, setCreandoSec] = useState(null);
   const isAdmin = sesion.rol === "admin";
   const puedeImportar = isAdmin || sesion.rol === "operario";
 
@@ -266,10 +271,12 @@ export function MaterialesModule({ sesion, entregas = [] }) {
     if (!itemData.nombre?.trim()) { avisar("Ingresá una descripción.", { tipo: "aviso" }); return; }
     const nuevoId = editingItem ? null : uid();
     const datos = { ...itemData };
+    const destino = editingItem && datos._destino && datos._destino !== seccionActual?.key ? seccionesMover.find(x => x.key === datos._destino) : null;
+    delete datos._destino;
     if (!datos.stock_ref) delete datos.stock_ref;
     // En stock, el aviso de búsqueda ya no corre
     if (datos.estado === "stock") delete datos.stock_aviso;
-    const ok = await guardarLista(selected.id, l => {
+    const ok = destino ? await moverItem(editingItem, datos, destino) : await guardarLista(selected.id, l => {
       const items = l.items || [];
       if (editingItem) {
         const idx = items.findIndex(i => i.id === editingItem);
@@ -292,6 +299,31 @@ export function MaterialesModule({ sesion, entregas = [] }) {
     setEditingItem(null);
     // Material nuevo sin producto elegido: se busca solo en el pañol
     if (nuevoId && !datos.stock_ref) contrastar([nuevoId], false);
+  }
+
+  // Pasa un material (con los cambios del formulario) a otra sección de la misma obra: primero se agrega
+  // en la de destino y después se quita de la actual. Sus archivos quedan donde están; la reserva del
+  // pañol pasa a la otra lista al sincronizar.
+  async function moverItem(itemId, datos, destino) {
+    setSaving(true);
+    try {
+      const destinoLista = await asegurarLista(grupoSel, destino);
+      const original = (selected.items || []).find(i => i.id === itemId);
+      if (!original) throw new Error("El material ya no está en esta lista. Recargá la página.");
+      const movido = { ...original, ...datos };
+      if (!datos.stock_ref) delete movido.stock_ref;
+      if (!datos.stock_aviso) delete movido.stock_aviso;
+      const ahora = new Date().toISOString();
+      await modificarFila("materiales", destinoLista.id, l => ({ items: [...(l.items || []).filter(i => i.id !== itemId), movido], updated_at: ahora }));
+      await modificarFila("materiales", selected.id, l => ({ items: (l.items || []).filter(i => i.id !== itemId), updated_at: ahora }));
+      await recargarLista(selected.id);
+      sincronizarPanol();
+      avisar(`"${movido.nombre}" pasó a ${destino.label}.`, { tipo: "ok" });
+      setSaving(false);
+      return true;
+    } catch (e) { avisar(`No se pudo pasar el material. ${e.message || ""}`, { tipo: "error" }); }
+    setSaving(false);
+    return false;
   }
 
   // Busca en el pañol (StockScanner) y reserva lo que alcanza. itemIds null = todos los "Falta pedir" sin vincular
@@ -357,32 +389,97 @@ export function MaterialesModule({ sesion, entregas = [] }) {
     await guardarLista(listaId, { obra_id: obraId });
   }
 
-  const resumenes = listas.map(l => resumenMateriales(l.items || []));
-  const totalCompletas = resumenes.filter(r => r.completo).length;
-  const totalFaltaPedir = resumenes.reduce((s, r) => s + r.faltaPedir.length, 0);
-  const totalFaltaRecibir = resumenes.reduce((s, r) => s + r.faltaRecibir.length, 0);
-  const alertas = alertasMateriales(listas, obras);
+  // Una tarjeta por obra, como en Entregas: adentro, los materiales generales de la obra y los de cada entrega.
+  // Una lista que no es de ninguna obra de Entregas queda sola en su tarjeta (se puede vincular).
+  const proyectosVivos = proyectos.filter(p => !p.archivada);
+  const proyectoDeLista = l => {
+    const e = obras.find(o => o.id === l.obra_id);
+    return proyectosVivos.find(p => p.id === (e ? e.proyecto_id : l.obra_id)) || null;
+  };
+  const grupos = [];
+  const porProyecto = new Map();
+  for (const l of listas) {
+    const p = proyectoDeLista(l);
+    if (p) { porProyecto.set(p.id, [...(porProyecto.get(p.id) || []), l]); continue; }
+    const e = entregaDeLista(l, obras, proyectos);
+    grupos.push({ key: `l:${l.id}`, p: null, titulo: l.obra_nombre, lugar: l.obra_lugar, entrega: e, ultimaFecha: e?.fecha || "", todasEntregadas: e?.estado === "terminado",
+      secciones: [{ key: l.id, label: l.obra_nombre, e, lista: l }] });
+  }
+  for (const [pid, ls] of porProyecto) {
+    const p = proyectosVivos.find(x => x.id === pid);
+    const ents = obras.filter(e => e.proyecto_id === pid).sort((a, b) => (a.fecha || "9999").localeCompare(b.fecha || "9999"));
+    grupos.push({ key: `p:${pid}`, p, titulo: p.nombre, lugar: p.lugar, entrega: proximas.get(pid) || null,
+      ultimaFecha: ents.reduce((m, e) => (e.fecha || "") > m ? e.fecha : m, ""),
+      todasEntregadas: ents.length > 0 && ents.every(e => e.estado === "terminado"),
+      secciones: [
+        { key: "general", label: "General de la obra", general: true, lista: ls.find(l => l.obra_id === pid) || null },
+        ...ents.map(e => ({ key: e.id, label: e.etiqueta || "Entrega", e, lista: ls.find(l => l.obra_id === e.id) || null })),
+      ] });
+  }
+  for (const g of grupos) {
+    g.listas = g.secciones.map(x => x.lista).filter(Boolean);
+    g.r = resumenMateriales(g.listas.flatMap(l => l.items || []));
+  }
+  const grupoDeLista = l => grupos.find(g => g.listas.some(x => x.id === l.id));
+
+  const totalCompletas = grupos.filter(g => g.r.completo).length;
+  const totalFaltaPedir = grupos.reduce((s, g) => s + g.r.faltaPedir.length, 0);
+  const totalFaltaRecibir = grupos.reduce((s, g) => s + g.r.faltaRecibir.length, 0);
+  const alertas = alertasMateriales(listas, obras, proyectos);
+  const urgenteGrupo = g => alertas.some(a => g.listas.some(l => l.id === a.lista.id));
+  const nombreLista = l => esListaGeneral(l, proyectos, obras) ? `${l.obra_nombre} · General de la obra` : l.obra_nombre;
 
   // Buscador: por obra (nombre, lugar, notas) o por material (descripción, color, marca, proveedor, N° de pedido o remito...)
   const q = sinAcentos(search.trim());
   const coincide = v => !!v && sinAcentos(v).includes(q);
   const itemCoincide = it => q && CAMPOS_BUSQUEDA_MAT.some(k => coincide(it[k]));
-  // Orden: en curso por fecha de entrega (la más próxima arriba), después las sin fecha y al final las ya entregadas
-  const grupoOrden = e => !e || e.estado === "terminado" ? (e ? 2 : 1) : e.fecha ? 0 : 1;
-  const ordenLista = (a, b) => {
-    const ea = entregaDeLista(a.l, obras), eb = entregaDeLista(b.l, obras);
-    const ga = grupoOrden(ea), gb = grupoOrden(eb);
+  // Orden: en curso por la próxima entrega (la más cercana arriba), después las sin fecha y al final las ya entregadas
+  const grupoOrden = g => g.todasEntregadas ? 2 : g.entrega?.fecha ? 0 : 1;
+  const ordenGrupo = (a, b) => {
+    const ga = grupoOrden(a.g), gb = grupoOrden(b.g);
     if (ga !== gb) return ga - gb;
-    if (ga === 0) return ea.fecha.localeCompare(eb.fecha);
-    if (ga === 2) return (eb.fecha || "").localeCompare(ea.fecha || "");
-    return (a.l.obra_nombre || "").localeCompare(b.l.obra_nombre || "");
+    if (ga === 0) return a.g.entrega.fecha.localeCompare(b.g.entrega.fecha);
+    if (ga === 2) return b.g.ultimaFecha.localeCompare(a.g.ultimaFecha);
+    return (a.g.titulo || "").localeCompare(b.g.titulo || "");
   };
-  const visibles = listas.map((l, idx) => ({ l, idx, itemsCoinc: q ? (l.items || []).filter(itemCoincide) : [] }))
-    .filter(v => !q || coincide(v.l.obra_nombre) || coincide(v.l.obra_lugar) || coincide(v.l.notas) || v.itemsCoinc.length)
-    .sort(ordenLista);
+  const visibles = grupos.map(g => ({ g, itemsCoinc: q ? g.secciones.flatMap(x => (x.lista?.items || []).filter(itemCoincide).map(it => ({ it, seccion: g.p ? x.label : "" }))) : [] }))
+    .filter(v => !q || coincide(v.g.titulo) || coincide(v.g.lugar) || v.g.listas.some(l => coincide(l.notas) || coincide(l.obra_nombre)) || v.itemsCoinc.length)
+    .sort(ordenGrupo);
+
+  // Abrir una obra: en la sección tocada, o en la de la próxima entrega (si no, la primera con materiales)
+  function abrirGrupo(g) {
+    const sec = g.secciones.find(x => x.lista && x.e && x.e.id === g.entrega?.id) || g.secciones.find(x => x.lista?.items?.length) || g.secciones.find(x => x.lista);
+    if (sec) abrirSeccion(g, sec);
+  }
+  function abrirLista(l) { setGrupoKey(grupoDeLista(l)?.key || null); setSelected(l); }
+  // La lista general de la obra (o la de una entrega vieja que no la tenga) se crea la primera vez que se abre
+  async function asegurarLista(g, sec) {
+    if (sec.lista) return sec.lista;
+    const obraId = sec.general ? g.p.id : sec.e.id;
+    let [fila] = (await sbFetch(`materiales?obra_id=eq.${encodeURIComponent(obraId)}&select=*&limit=1`)) || [];
+    if (!fila) [fila] = await insertMaterial(sec.general
+      ? { obra_id: obraId, obra_nombre: g.p.nombre, obra_lugar: g.p.lugar || "", items: [], notas: "" }
+      : { obra_id: obraId, obra_nombre: sec.e.nombre, obra_lugar: sec.e.lugar, items: [], notas: "" });
+    const todas = (await getMateriales()) || [];
+    setListas(todas);
+    return todas.find(x => x.id === fila.id) || fila;
+  }
+  async function abrirSeccion(g, sec) {
+    setGrupoKey(g.key);
+    if (sec.lista) { setSelected(sec.lista); return; }
+    setCreandoSec(sec.key);
+    try { setSelected(await asegurarLista(g, sec)); }
+    catch (e) { avisar(`No se pudo abrir "${sec.label}". ${e.message || ""}`, { tipo: "error" }); }
+    setCreandoSec(null);
+  }
 
   const si = { width:"100%", padding:"10px 13px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#1A2B4A", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none", boxSizing:"border-box" };
   const siSm = { ...si, padding:"8px 10px", fontSize:12 };
+
+  // Secciones de la obra abierta, para pasar un material de una a otra
+  const grupoSel = selected ? (grupos.find(x => x.key === grupoKey && x.listas.some(l => l.id === selected.id)) || grupoDeLista(selected)) : null;
+  const seccionesMover = grupoSel?.p ? grupoSel.secciones : [];
+  const seccionActual = seccionesMover.find(x => x.lista?.id === selected?.id);
 
   const CAMPOS_ITEM = [
     { key:"nombre",      label:"Descripción *",       type:"text",   ph:"Ej: Panel lateral izquierdo", full:true },
@@ -408,7 +505,7 @@ export function MaterialesModule({ sesion, entregas = [] }) {
       {/* STATS */}
       <div className="grid-numeros" style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:14, marginBottom:32 }}>
         {[
-          { num:listas.length,     label:"Total obras",                   color:"#0F766E", border:"#99F6E4" },
+          { num:grupos.length,     label:"Total obras",                   color:"#0F766E", border:"#99F6E4" },
           { num:totalCompletas,    label:"Obras con materiales completos", color:"#059669", border:"#A7F3D0" },
           { num:totalFaltaPedir,   label:"Materiales que falta pedir",    color:"#D97706", border:"#FDE68A" },
           { num:totalFaltaRecibir, label:"Materiales que falta recibir",  color:"#2563EB", border:"#DBEAFE" },
@@ -427,9 +524,9 @@ export function MaterialesModule({ sesion, entregas = [] }) {
             <Icono n="alerta" /> {alertas.length} obra{alertas.length!==1?"s":""} con entrega en {DIAS_ALERTA_MAT} días o menos y materiales faltantes
           </div>
           {alertas.map(a => (
-            <div key={a.lista.id} onClick={() => setSelected(a.lista)}
+            <div key={a.lista.id} onClick={() => abrirLista(a.lista)}
               style={{ padding:"8px 0", borderTop:"1px solid #FEE2E2", cursor:"pointer", fontSize:12, color:"#7F1D1D" }}>
-              <strong style={{ fontSize:13 }}>{a.lista.obra_nombre}</strong>
+              <strong style={{ fontSize:13 }}>{nombreLista(a.lista)}</strong>
               <span style={{ marginLeft:8, fontWeight:700, color:"#DC2626" }}><Icono n="calendario" /> {fmtDateAixa(a.entrega.fecha)} · {textoDiasEntrega(a.dias)}</span>
               {a.faltaPedir.length > 0 && <div style={{ marginTop:3 }}><Icono n="carrito" /> <strong>Falta pedir:</strong> {a.faltaPedir.map(detalleFaltante).join(" · ")}</div>}
               {a.faltaRecibir.length > 0 && <div style={{ marginTop:2 }}><Icono n="camion" /> <strong>Falta recibir:</strong> {a.faltaRecibir.map(detalleFaltante).join(" · ")}</div>}
@@ -480,42 +577,41 @@ export function MaterialesModule({ sesion, entregas = [] }) {
           <div style={{ fontSize:13, color:"#94A3B8" }}>Ninguna obra ni material coincide con "{search.trim()}".</div>
         </div>
       ) : vista === "tabla" ? (
-        <TablaOrdenable filas={visibles.map(v => ({ ...v, id: v.l.id, entrega: entregaDeLista(v.l, obras), r: resumenes[v.idx] }))} onFila={v => setSelected(v.l)}
+        <TablaOrdenable filas={visibles.map(v => ({ ...v, id: v.g.key }))} onFila={v => abrirGrupo(v.g)}
           ordenInicial={{ clave: "orden", asc: true }}
           columnas={[
-            { clave: "orden", titulo: "Entrega", valor: v => visibles.findIndex(x => x.l.id === v.l.id), celda: v => v.entrega?.fecha ? <>{fmtDateAixa(v.entrega.fecha)}{v.entrega.estado === "terminado" ? <div style={{ fontSize:11, color:"#94A3B8" }}>Entregada</div> : null}</> : <span style={{ color:"#94A3B8" }}>Sin fecha</span> },
-            { clave: "obra", titulo: "Obra", valor: v => v.l.obra_nombre, celda: v => <b>{v.l.obra_nombre}</b> },
-            { clave: "items", titulo: "Ítems", alinear: "right", valor: v => (v.l.items || []).length },
-            { clave: "pedir", titulo: "Falta pedir", alinear: "right", valor: v => v.r.faltaPedir.length, celda: v => v.r.faltaPedir.length ? <span style={{ color:"#D97706", fontWeight:700 }}>{v.r.faltaPedir.length}</span> : "—" },
-            { clave: "recibir", titulo: "Falta recibir", alinear: "right", valor: v => v.r.faltaRecibir.length, celda: v => v.r.faltaRecibir.length ? <span style={{ color:"#2563EB", fontWeight:700 }}>{v.r.faltaRecibir.length}</span> : "—" },
-            { clave: "estado", titulo: "Estado", valor: v => alertas.some(a => a.lista.id === v.l.id) ? 0 : v.r.completo ? 2 : 1,
-              celda: v => alertas.some(a => a.lista.id === v.l.id) ? <span style={{ color:"#DC2626", fontWeight:600 }}><Icono n="alerta" /> Faltan y la entrega está cerca</span>
-                : v.r.completo ? <span style={{ color:"#059669", fontWeight:600 }}><Icono n="check" /> Completo</span>
-                : !(v.l.items || []).length ? <span style={{ color:"#94A3B8" }}>Sin materiales cargados</span> : "En curso" },
+            { clave: "orden", titulo: "Próxima entrega", valor: v => visibles.findIndex(x => x.g.key === v.g.key), celda: v => v.g.entrega?.fecha && !v.g.todasEntregadas ? <>{fmtDateAixa(v.g.entrega.fecha)}{v.g.p && <div style={{ fontSize:11, color:"#94A3B8" }}>{v.g.entrega.etiqueta || "Entrega"}</div>}</> : v.g.todasEntregadas ? <span style={{ color:"#94A3B8" }}>Entregada</span> : <span style={{ color:"#94A3B8" }}>Sin fecha</span> },
+            { clave: "obra", titulo: "Obra", valor: v => v.g.titulo, celda: v => <><b>{v.g.titulo}</b>{v.g.p && <div style={{ fontSize:11, color:"#94A3B8" }}>{v.g.secciones.length - 1} entrega{v.g.secciones.length !== 2 ? "s" : ""}</div>}</> },
+            { clave: "items", titulo: "Ítems", alinear: "right", valor: v => v.g.listas.reduce((n, l) => n + (l.items || []).length, 0) },
+            { clave: "pedir", titulo: "Falta pedir", alinear: "right", valor: v => v.g.r.faltaPedir.length, celda: v => v.g.r.faltaPedir.length ? <span style={{ color:"#D97706", fontWeight:700 }}>{v.g.r.faltaPedir.length}</span> : "—" },
+            { clave: "recibir", titulo: "Falta recibir", alinear: "right", valor: v => v.g.r.faltaRecibir.length, celda: v => v.g.r.faltaRecibir.length ? <span style={{ color:"#2563EB", fontWeight:700 }}>{v.g.r.faltaRecibir.length}</span> : "—" },
+            { clave: "estado", titulo: "Estado", valor: v => urgenteGrupo(v.g) ? 0 : v.g.r.completo ? 2 : 1,
+              celda: v => urgenteGrupo(v.g) ? <span style={{ color:"#DC2626", fontWeight:600 }}><Icono n="alerta" /> Faltan y la entrega está cerca</span>
+                : v.g.r.completo ? <span style={{ color:"#059669", fontWeight:600 }}><Icono n="check" /> Completo</span>
+                : !v.g.listas.some(l => (l.items || []).length) ? <span style={{ color:"#94A3B8" }}>Sin materiales cargados</span> : "En curso" },
           ]} />
       ) : (
         <div className="grid-tarjetas" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(300px, 1fr))", gap:16 }}>
-          {visibles.map(({ l, idx, itemsCoinc }, pos) => {
-            const items = l.items || [];
-            const r = resumenes[idx];
-            const disponibles = r.stock + r.recibidos;
-            const pct = items.length ? Math.round(disponibles/items.length*100) : 0;
-            const urgente = alertas.find(a => a.lista.id === l.id);
-            const entrega = entregaDeLista(l, obras);
+          {visibles.map(({ g, itemsCoinc }, pos) => {
+            const r = g.r;
+            const nItems = g.listas.reduce((n, l) => n + (l.items || []).length, 0);
+            const pct = nItems ? Math.round((r.stock + r.recibidos)/nItems*100) : 0;
+            const urgente = urgenteGrupo(g);
+            const entrega = g.entrega;
             return (
-              <div key={l.id} onClick={() => setSelected(l)}
+              <div key={g.key} onClick={() => abrirGrupo(g)}
                 style={{ background:"#ffffff", border:`1px solid ${urgente?"#FCA5A5":r.completo?"#A7F3D0":"#E8ECF0"}`, borderRadius:14, overflow:"hidden", cursor:"pointer", animation:`fadeUp 0.35s ease ${pos*0.04}s both`, boxShadow:"0 1px 4px rgba(26,43,74,0.05)" }}>
                 <div style={{ height:4, background: urgente?"#DC2626":r.completo?"#059669":pct>0?"#D97706":"#CBD5E1" }} />
                 <div style={{ padding:"18px 18px 16px" }}>
                   <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:8 }}>
-                    <div style={{ fontFamily:"'Sora', sans-serif", fontSize:15, fontWeight:700, color:"#1A2B4A", flex:1, lineHeight:1.35, paddingRight:8 }}>{l.obra_nombre}</div>
-                    <div style={{ fontSize:11, fontWeight:700, padding:"3px 9px", borderRadius:6, background:"#F0FDF4", color:"#059669", border:"1px solid #A7F3D0", whiteSpace:"nowrap" }}>{items.length} ítem{items.length!==1?"s":""}</div>
+                    <div style={{ fontFamily:"'Sora', sans-serif", fontSize:15, fontWeight:700, color:"#1A2B4A", flex:1, lineHeight:1.35, paddingRight:8 }}>{g.titulo}</div>
+                    <div style={{ fontSize:11, fontWeight:700, padding:"3px 9px", borderRadius:6, background:"#F0FDF4", color:"#059669", border:"1px solid #A7F3D0", whiteSpace:"nowrap" }}>{nItems} ítem{nItems!==1?"s":""}</div>
                   </div>
-                  {l.obra_lugar && <div style={{ fontSize:12, color:"#64748B", marginBottom:6 }}><Icono n="ubicacion" /> {l.obra_lugar}</div>}
+                  {g.lugar && <div style={{ fontSize:12, color:"#64748B", marginBottom:6 }}><Icono n="ubicacion" /> {g.lugar}</div>}
                   {entrega?.fecha && entrega.estado !== "terminado" && (
-                    <div style={{ fontSize:12, color: urgente?"#DC2626":"#64748B", fontWeight: urgente?700:400, marginBottom:8 }}><Icono n="calendario" /> Entrega {fmtDateAixa(entrega.fecha)} · {textoDiasEntrega(diasHastaFecha(entrega.fecha))}</div>
+                    <div style={{ fontSize:12, color: urgente?"#DC2626":"#64748B", fontWeight: urgente?700:400, marginBottom:8 }}><Icono n="calendario" /> {g.p ? `Próxima: ${entrega.etiqueta || "entrega"}` : "Entrega"} {fmtDateAixa(entrega.fecha)} · {textoDiasEntrega(diasHastaFecha(entrega.fecha))}</div>
                   )}
-                  {items.length === 0 ? (
+                  {nItems === 0 ? (
                     <div style={{ fontSize:12, color:"#94A3B8" }}>Sin materiales cargados</div>
                   ) : (
                     <>
@@ -534,12 +630,34 @@ export function MaterialesModule({ sesion, entregas = [] }) {
                       <div style={{ fontSize:11, color:"#94A3B8", marginTop:4, textAlign:"right" }}>{pct}% disponible</div>
                     </>
                   )}
+                  {/* General de la obra y cada entrega: tocando una se abre directo en esa */}
+                  {g.p && (
+                    <div style={{ marginTop:10, borderTop:"1px solid #F1F5F9" }}>
+                      {g.secciones.map(sec => {
+                        const its = sec.lista?.items || [];
+                        const rs = resumenMateriales(its);
+                        const entregada = sec.e?.estado === "terminado";
+                        return (
+                          <div key={sec.key} onClick={e => { e.stopPropagation(); abrirSeccion(g, sec); }} title={`Ver los materiales de "${sec.label}"`}
+                            style={{ display:"flex", alignItems:"center", gap:8, padding:"7px 4px", borderBottom:"1px solid #F8FAFC", fontSize:12, opacity: entregada ? 0.6 : 1 }}
+                            onMouseEnter={e => e.currentTarget.style.background = "#F8FAFC"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+                            <span style={{ flex:1, minWidth:0, fontWeight: sec.general ? 700 : 600, color:"#1A2B4A", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
+                              {sec.label}{sec.e && <span style={{ fontWeight:400, color:"#94A3B8" }}> · {entregada ? "entregada" : sec.e.fecha ? fmtDateAixa(sec.e.fecha) : "sin fecha"}</span>}
+                            </span>
+                            <span style={{ flexShrink:0, color: !its.length ? "#CBD5E1" : rs.completo ? "#059669" : "#B45309", fontWeight:600 }}>
+                              {creandoSec === sec.key ? "Abriendo..." : !its.length ? "—" : rs.completo ? <><Icono n="check" /> {its.length}</> : [rs.faltaPedir.length && `${rs.faltaPedir.length} pedir`, rs.faltaRecibir.length && `${rs.faltaRecibir.length} recibir`].filter(Boolean).join(" · ") || `${its.length}`}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                   {itemsCoinc.length > 0 && (
                     <div style={{ marginTop:10, padding:"8px 10px", background:"#FEFCE8", border:"1px solid #FDE68A", borderRadius:8, fontSize:12, color:"#713F12" }}>
                       <div style={{ fontWeight:700, marginBottom:4 }}><Icono n="buscar" /> {itemsCoinc.length} material{itemsCoinc.length !== 1 ? "es" : ""} coincide{itemsCoinc.length !== 1 ? "n" : ""}:</div>
-                      {itemsCoinc.slice(0, 4).map(it => (
+                      {itemsCoinc.slice(0, 4).map(({ it, seccion }) => (
                         <div key={it.id} style={{ display:"flex", justifyContent:"space-between", gap:8, padding:"2px 0" }}>
-                          <span style={{ overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{[it.nombre, it.color, it.proveedor].filter(Boolean).join(" · ")}</span>
+                          <span style={{ overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{[it.nombre, it.color, it.proveedor, seccion].filter(Boolean).join(" · ")}</span>
                           <span style={{ flexShrink:0, fontWeight:600, color:(ESTADO_MAT_COLORS[it.estado] || ESTADO_MAT_COLORS.pendiente).text }}>{ESTADOS_MAT[it.estado || "pendiente"]}</span>
                         </div>
                       ))}
@@ -558,7 +676,10 @@ export function MaterialesModule({ sesion, entregas = [] }) {
         const items = selected.items || [];
         const r = resumenMateriales(items);
         const pct = items.length ? Math.round((r.stock + r.recibidos)/items.length*100) : 0;
-        const entrega = entregaDeLista(selected, obras);
+        const entrega = entregaDeLista(selected, obras, proyectos);
+        const esGeneral = esListaGeneral(selected, proyectos, obras);
+        const entregada = listaEntregada(selected, entregas);
+        const g = grupos.find(x => x.key === grupoKey && x.listas.some(l => l.id === selected.id)) || grupoDeLista(selected);
         const diasEntrega = entrega?.fecha ? diasHastaFecha(entrega.fecha) : null;
         const urgente = diasEntrega !== null && entrega.estado !== "terminado" && diasEntrega <= DIAS_ALERTA_MAT && !r.completo && items.length > 0;
         const obrasVinculables = obras.filter(o => o.estado !== "terminado").sort((a,b) => (a.nombre||"").localeCompare(b.nombre||""));
@@ -571,13 +692,13 @@ export function MaterialesModule({ sesion, entregas = [] }) {
               <div style={{ padding:"18px 24px", borderBottom:"1px solid #F1F5F9", position:"sticky", top:0, background:"#fff", zIndex:10 }}>
                 <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
                   <div>
-                    <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:17, fontWeight:700, color:"#1A2B4A", margin:0 }}>{selected.obra_nombre}</h2>
-                    {selected.obra_lugar && <div style={{ fontSize:12, color:"#94A3B8", marginTop:2 }}><Icono n="ubicacion" /> {selected.obra_lugar}</div>}
+                    <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:17, fontWeight:700, color:"#1A2B4A", margin:0 }}>{g?.p ? g.p.nombre : selected.obra_nombre}</h2>
+                    {(g?.p ? g.p.lugar : selected.obra_lugar) && <div style={{ fontSize:12, color:"#94A3B8", marginTop:2 }}><Icono n="ubicacion" /> {g?.p ? g.p.lugar : selected.obra_lugar}</div>}
                   </div>
                   <div style={{ display:"flex", gap:8, alignItems:"center", flexWrap:"wrap", justifyContent:"flex-end" }}>
                     <button onClick={() => { setNotasEdit(selected.notas||""); setShowNotasModal(true); }}
                       style={{ padding:"7px 12px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#64748B", fontSize:12, cursor:"pointer" }}><Icono n="nota" /> Notas</button>
-                    <button onClick={() => generarPDFMateriales(selected, entrega)}
+                    <button onClick={() => generarPDFMateriales(esGeneral ? { ...selected, obra_nombre: `${selected.obra_nombre} — General de la obra` } : selected, entrega)}
                       style={{ padding:"7px 14px", background:"#0F766E", border:"none", borderRadius:8, color:"#fff", fontSize:12, fontWeight:600, cursor:"pointer" }}><Icono n="descargar" /> PDF</button>
                     {puedeImportar && <button onClick={() => setShowImportarIA(true)}
                       style={{ padding:"7px 14px", background:"#F5F3FF", border:"1px solid #DDD6FE", borderRadius:8, color:"#7C3AED", fontSize:12, fontWeight:600, cursor:"pointer" }}><Icono n="ia" /> Cargar con Claude</button>}
@@ -588,18 +709,47 @@ export function MaterialesModule({ sesion, entregas = [] }) {
                     <button onClick={() => abrirItemModal()}
                       style={{ padding:"7px 14px", background:"#1A2B4A", border:"none", borderRadius:8, color:"#fff", fontSize:12, fontWeight:600, cursor:"pointer" }}>+ Agregar</button>
                     {/* Los materiales de una entrega se archivan o eliminan desde Entregas */}
-                    {!existentes.has(selected.obra_id) && <button onClick={() => eliminarMaterial(selected.id)}
+                    {!existentes.has(selected.obra_id) && !esGeneral && <button onClick={() => eliminarMaterial(selected.id)}
                       style={{ padding:"7px 12px", background:"#FEF2F2", border:"1px solid #FECACA", borderRadius:8, color:"#DC2626", fontSize:12, fontWeight:600, cursor:"pointer" }}
                       onMouseEnter={e=>e.currentTarget.style.background="#FEE2E2"} onMouseLeave={e=>e.currentTarget.style.background="#FEF2F2"}>
                       <Icono n="basura" /> Eliminar
                     </button>}
-                    <BotonFicha entrega={entrega} />
+                    <BotonFicha entrega={g?.p ? { proyecto_id: g.p.id, nombre: g.p.nombre } : entrega} />
                     <button onClick={() => setSelected(null)} style={{ background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, width:34, height:34, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", color:"#64748B", fontSize:16 }}><Icono n="cerrar" /></button>
                   </div>
                 </div>
+                {/* Secciones de la obra: los materiales generales y los de cada entrega */}
+                {g?.p && (
+                  <div role="tablist" style={{ display:"flex", gap:6, marginTop:12, flexWrap:"wrap" }}>
+                    {g.secciones.map(sec => {
+                      const activo = sec.lista?.id === selected.id;
+                      const its = sec.lista?.items || [];
+                      const rs = resumenMateriales(its);
+                      const faltan = rs.faltaPedir.length + rs.faltaRecibir.length;
+                      return (
+                        <button key={sec.key} role="tab" aria-selected={activo} onClick={() => !activo && abrirSeccion(g, sec)} disabled={!!creandoSec}
+                          title={sec.general ? "Materiales de la obra en general, que no son de una entrega en particular" : `Materiales de ${sec.label}`}
+                          style={{ padding:"6px 11px", borderRadius:8, border:`1px solid ${activo ? "#1A2B4A" : "#E2E8F0"}`, background: activo ? "#1A2B4A" : "#F8FAFC", color: activo ? "#fff" : "#475569", fontSize:12, fontWeight:600, cursor: creandoSec ? "wait" : "pointer", display:"inline-flex", alignItems:"center", gap:6, fontFamily:"'Inter', sans-serif" }}>
+                          {sec.label}
+                          {sec.e && <span style={{ fontWeight:400, opacity:0.75 }}>{sec.e.estado === "terminado" ? "entregada" : sec.e.fecha ? fmtDateAixa(sec.e.fecha).slice(0, 5) : "sin fecha"}</span>}
+                          {creandoSec === sec.key ? <span>…</span> : its.length > 0 && (
+                            <span style={{ fontSize:10, fontWeight:700, padding:"1px 6px", borderRadius:99, background: faltan ? "#FEF3C7" : "#D1FAE5", color: faltan ? "#B45309" : "#047857" }}>{faltan ? `faltan ${faltan}` : <Icono n="check" />}</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
                 {/* Entrega (desde Entregas) */}
                 <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:10, fontSize:12, color:"#64748B", flexWrap:"wrap" }}>
-                  {entrega ? (
+                  {esGeneral ? (
+                    <span style={{ color: urgente?"#DC2626":"#64748B", fontWeight: urgente?700:500 }}>
+                      <Icono n="calendario" /> {entrega
+                        ? <>Avisa con la próxima entrega: {entrega.etiqueta || "entrega"} el {fmtDateAixa(entrega.fecha)} · {textoDiasEntrega(diasEntrega)}</>
+                        : "No hay entregas pendientes con fecha: no se avisa por fecha"}
+                      {entregada && <span style={{ fontWeight:400 }}> · lo reservado en el pañol se descontó con la primera entrega</span>}
+                    </span>
+                  ) : entrega ? (
                     <span style={{ color: urgente?"#DC2626":"#64748B", fontWeight: urgente?700:500 }}>
                       <Icono n="calendario" /> Entrega: {entrega.fecha ? `${fmtDateAixa(entrega.fecha)}${entrega.estado !== "terminado" ? ` · ${textoDiasEntrega(diasEntrega)}` : " · entregada"}` : "sin fecha cargada en Entregas"}
                     </span>
@@ -622,7 +772,7 @@ export function MaterialesModule({ sesion, entregas = [] }) {
                   background: r.completo?"#ECFDF5":urgente?"#FEF2F2":"#FFFBEB",
                   border:`1px solid ${r.completo?"#A7F3D0":urgente?"#FECACA":"#FDE68A"}` }}>
                   {r.completo ? (
-                    <div style={{ fontSize:13, fontWeight:700, color:"#059669" }}><Icono n="checkCirculo" /> Están todos los materiales para esta obra <span style={{ fontWeight:400 }}>({r.stock} en stock, {r.recibidos} recibidos)</span></div>
+                    <div style={{ fontSize:13, fontWeight:700, color:"#059669" }}><Icono n="checkCirculo" /> Están todos los materiales {esGeneral ? "generales de la obra" : g?.p ? "de esta entrega" : "para esta obra"} <span style={{ fontWeight:400 }}>({r.stock} en stock, {r.recibidos} recibidos)</span></div>
                   ) : (
                     <>
                       <div style={{ fontSize:13, fontWeight:700, color: urgente?"#DC2626":"#B45309", marginBottom:6 }}>
@@ -687,8 +837,8 @@ export function MaterialesModule({ sesion, entregas = [] }) {
                               </div>
                               {it.notas && <div style={{ marginTop:6, fontSize:12, color:"#94A3B8", fontStyle:"italic" }}>"{it.notas}"</div>}
                               {it.estado === "stock" && it.stock_ref?.codigo && (
-                                <div style={{ marginTop:6, fontSize:12, color: entrega?.estado === "terminado" ? "#059669" : "#7C3AED", fontWeight:600 }}>
-                                  <Icono n={entrega?.estado === "terminado" ? "checkCirculo" : "bloqueado"} /> {entrega?.estado === "terminado" ? "Descontado del pañol" : "Reservado en el pañol"}: {it.stock_ref.cantidad} {it.stock_ref.unidad || ""} · {it.stock_ref.nombre}
+                                <div style={{ marginTop:6, fontSize:12, color: entregada ? "#059669" : "#7C3AED", fontWeight:600 }}>
+                                  <Icono n={entregada ? "checkCirculo" : "bloqueado"} /> {entregada ? "Descontado del pañol" : "Reservado en el pañol"}: {it.stock_ref.cantidad} {it.stock_ref.unidad || ""} · {it.stock_ref.nombre}
                                   {it.stock_ref.auto && <span style={{ fontWeight:400, color:"#94A3B8" }}> (automático)</span>}
                                 </div>
                               )}
@@ -761,6 +911,15 @@ export function MaterialesModule({ sesion, entregas = [] }) {
                 );
               })}
             </div>}
+            {editingItem && seccionesMover.length > 1 && (
+              <div style={{ marginBottom:14 }}>
+                <label style={{ display:"block", fontSize:12, fontWeight:600, color:"#475569", marginBottom:5 }}>Va en</label>
+                <select value={itemData._destino || seccionActual?.key || ""} onChange={e => setItemData(d => ({ ...d, _destino: e.target.value }))} style={siSm}>
+                  {seccionesMover.map(sec => <option key={sec.key} value={sec.key}>{sec.label}{sec.e ? ` (${sec.e.estado === "terminado" ? "entregada" : sec.e.fecha ? fmtDateAixa(sec.e.fecha) : "sin fecha"})` : ""}</option>)}
+                </select>
+                {itemData._destino && itemData._destino !== seccionActual?.key && <div style={{ fontSize:11, color:"#64748B", marginTop:4 }}>Al guardar, el material (con sus archivos y su reserva del pañol) pasa a esa sección.</div>}
+              </div>
+            )}
             <div className="grid-form" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               {CAMPOS_ITEM.map(f => (
                 <div key={f.key} style={{ gridColumn: f.full ? "1 / -1" : "auto" }}>
@@ -788,7 +947,7 @@ export function MaterialesModule({ sesion, entregas = [] }) {
                 </div>
               ))}
             </div>
-            <PanolMaterial itemData={itemData} setItemData={setItemData} nuevo={!editingItem} entregada={entregaDeLista(selected, obras)?.estado === "terminado"} />
+            <PanolMaterial itemData={itemData} setItemData={setItemData} nuevo={!editingItem} entregada={listaEntregada(selected, entregas)} />
             {/* Archivos del material (PDF, fotos, planos, planillas...) */}
             <div style={{ marginTop:16 }}>
               <label style={{ display:"block", fontSize:12, fontWeight:600, color:"#475569", marginBottom:5 }}>Archivos</label>

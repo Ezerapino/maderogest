@@ -36,18 +36,38 @@ export function faltantesMateriales(items) {
   };
 }
 
+// Próxima entrega pendiente (sin entregar, no archivada, con fecha) de cada obra: { idObra → entrega }.
+// Los materiales generales de una obra (lista de Materiales con obra_id = id de la obra) avisan y
+// cuentan para el riesgo con esa entrega.
+export function proximasPorObra(entregas = []) {
+  const m = new Map();
+  for (const e of entregas) {
+    if (!e.proyecto_id || e.archivada || e.estado === "terminado" || !e.fecha) continue;
+    const actual = m.get(e.proyecto_id);
+    if (!actual || e.fecha < actual.fecha) m.set(e.proyecto_id, e);
+  }
+  return m;
+}
+
+// Materiales de una entrega más los generales de su obra si es la próxima a entregar
+function itemsDeEntrega(e, materiales, proximas) {
+  const propia = materiales.find(m => m.obra_id === e.id);
+  const general = e.proyecto_id && proximas.get(e.proyecto_id)?.id === e.id ? materiales.find(m => m.obra_id === e.proyecto_id) : null;
+  return [...(propia?.items || []), ...(general?.items || []).map(it => ({ ...it, general: true }))];
+}
+
 // { idEntrega: riesgo } para un conjunto de entregas. diasHasta(fecha) lo pasa quien llama (la app y el servidor
 // calculan "hoy" distinto: el servidor usa la hora de Argentina).
 export function riesgosDeEntregas(entregas, produccion = [], materiales = [], diasHasta) {
   const r = {};
+  const proximas = proximasPorObra(entregas);
   for (const e of entregas) {
     if (e.archivada || e.estado === "terminado" || !e.fecha) continue;
     const prod = produccion.find(p => p.obra_id === e.id);
-    const mat = materiales.find(m => m.obra_id === e.id);
     const riesgo = evaluarRiesgo({
       dias: diasHasta(e.fecha), estado: e.estado,
       produccion: prod ? porcentajeProduccion(prod.stations) : null,
-      ...faltantesMateriales(mat?.items),
+      ...faltantesMateriales(itemsDeEntrega(e, materiales, proximas)),
     });
     if (riesgo) r[e.id] = riesgo;
   }

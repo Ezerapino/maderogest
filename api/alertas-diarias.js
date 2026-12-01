@@ -6,7 +6,7 @@
 // Variables en Vercel: CRON_SECRET y las del envío de mails (ver _email.js).
 import { adminClient, getCaller, sendError } from "./_lib.js";
 import { APP_URL, enviarEmail, esc, linkFicha } from "./_email.js";
-import { evaluarRiesgo, porcentajeProduccion } from "../src/lib/riesgo.js";   // la misma regla que muestra la app
+import { evaluarRiesgo, porcentajeProduccion, proximasPorObra } from "../src/lib/riesgo.js";   // la misma regla que muestra la app
 import { conciliar, stockClient, stockConfigurado } from "./_stock.js";
 
 const DIAS_ALERTA = 10;
@@ -22,8 +22,9 @@ function fmtFecha(f) { const [y, m, d] = f.split("T")[0].split("-"); return `${d
 function norm(s) { return (s || "").trim().toLowerCase().replace(/\s+/g, " "); }
 function detalle(it) {
   const cant = [it.cantidad, it.unidad].filter(Boolean).join(" ");
-  if (it.estado === "parcial") return `${it.nombre}${it.cantidad_recibida ? ` (llegaron ${it.cantidad_recibida} de ${cant || "?"})` : " (llegó incompleto)"}`;
-  return `${it.nombre}${cant ? ` (${cant})` : ""}`;
+  const gral = it.general ? " [general de la obra]" : "";
+  if (it.estado === "parcial") return `${it.nombre}${it.cantidad_recibida ? ` (llegaron ${it.cantidad_recibida} de ${cant || "?"})` : " (llegó incompleto)"}${gral}`;
+  return `${it.nombre}${cant ? ` (${cant})` : ""}${gral}`;
 }
 function textoDias(d) { return d < 0 ? `vencida hace ${-d} día${d === -1 ? "" : "s"}` : d === 0 ? "entrega HOY" : `faltan ${d} día${d === 1 ? "" : "s"}`; }
 
@@ -43,6 +44,7 @@ export async function armarResumen(db) {
   const obras = todas.filter(o => !o.archivada);
   const listas = todasLasListas.filter(l => !archivadas.has(l.obra_id));
   const hoy = hoyArgentina();
+  const proximas = proximasPorObra(obras);
 
   // Obras sin entregar con fecha dentro de los próximos DIAS_ALERTA días o ya vencida
   const enVentana = [];
@@ -50,14 +52,16 @@ export async function armarResumen(db) {
     if (o.estado === "terminado" || !o.fecha) continue;
     const dias = diasEntre(hoy, o.fecha);
     if (dias > DIAS_ALERTA) continue;
-    const lista = listas.find(l => l.obra_id === o.id) || listas.find(l => norm(l.obra_nombre) === norm(o.nombre));
-    const items = lista?.items || [];
+    // Los materiales generales de la obra van con su próxima entrega pendiente
+    const lista = listas.find(l => l.obra_id === o.id) || listas.find(l => norm(l.obra_nombre) === norm(o.nombre) && !proyectos.some(p => p.id === l.obra_id));
+    const general = proximas.get(o.proyecto_id)?.id === o.id ? listas.find(l => l.obra_id === o.proyecto_id) : null;
+    const items = [...(lista?.items || []), ...(general?.items || []).map(it => ({ ...it, general: true }))];
     const faltaPedir = items.filter(i => !i.estado || i.estado === "pendiente");
     const faltaRecibir = items.filter(i => i.estado === "pedido" || i.estado === "parcial");
     const link = linkFicha(proyectos.find(p => p.id === o.proyecto_id));
     const prod = (produccion || []).find(p => p.obra_id === o.id);
     const riesgo = evaluarRiesgo({ dias, estado: o.estado, produccion: prod ? porcentajeProduccion(prod.stations) : null, faltaPedir: faltaPedir.length, faltaRecibir: faltaRecibir.length });
-    enVentana.push({ obra: o, dias, items, tieneLista: !!lista, faltaPedir, faltaRecibir, link, riesgo });
+    enVentana.push({ obra: o, dias, items, tieneLista: !!(lista || general), faltaPedir, faltaRecibir, link, riesgo });
   }
   enVentana.sort((a, b) => a.dias - b.dias);
   return {
