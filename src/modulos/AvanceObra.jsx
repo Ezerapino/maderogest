@@ -18,8 +18,10 @@ import { getFichasResumen } from "../lib/datos.js";
 export function AvanceObraModule({ sesion, entregas = [] }) {
   const [obrasTodas, setObras] = useState([]);
   const { activas, archivadas } = vinculoEntregas(entregas);
-  // Lo de entregas archivadas no se muestra
-  const obras = obrasTodas.filter(o => !archivadas.has(o.obra_id));
+  // Lo de entregas archivadas no se muestra, salvo las que se archivaron al entregarse: su avance de obra
+  // (instalación) sigue a la vista hasta que se marca "Obra finalizada"
+  const entregadas = new Set(entregas.filter(e => e.estado === "terminado").map(e => e.id));
+  const obras = obrasTodas.filter(o => !archivadas.has(o.obra_id) || (entregadas.has(o.obra_id) && !o.finalizada));
   const [cargando, setCargando] = useState(true);
   const [selected, setSelected] = useState(null);
   const [filtroObras, setFiltroObras] = useState("curso");   // curso | finalizadas | todas
@@ -160,6 +162,7 @@ export function AvanceObraModule({ sesion, entregas = [] }) {
       if (nuevoEstado) {
         setInformeFinalObra(obraActualizada || obra);
         setShowInformeFinal(true);
+        if (archivadas.has(obra.obra_id)) avisar("Obra finalizada. Como su entrega ya se entregó, deja de figurar en la lista (queda con la entrega en \"Archivo\").", { tipo: "ok" });
       }
     } catch { avisar("Error al actualizar.", { tipo: "error" }); }
   }

@@ -1,9 +1,7 @@
-// Usuarios y WhatsApp
+// Usuarios
 import { useState, useEffect } from "react";
 import { avisar, confirmar } from "../lib/avisos.js";
 import { crearUsuario, deleteUsuario, getUsuarios } from "../lib/datos.js";
-import { diasRestantes } from "../lib/formato.js";
-import { enviarWhatsApp } from "../lib/produccion.js";
 import { CerrarConAtras } from "../lib/atras.js";
 import { Icono } from "../components/Icono.jsx";
 
@@ -85,53 +83,6 @@ export function GestionUsuarios({ onClose }) {
               {guardando ? "Guardando..." : "Agregar usuario"}
             </button>
           </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-
-// ─── CONFIG WHATSAPP ──────────────────────────────────────────────────────────
-export function ConfigWhatsApp({ obras, onClose }) {
-  const [numero, setNumero] = useState(() => { try { return localStorage.getItem("mg_wa_numero") || ""; } catch { return ""; } });
-  const [saved, setSaved] = useState(false);
-  function guardar() { localStorage.setItem("mg_wa_numero", numero); setSaved(true); setTimeout(() => setSaved(false), 2000); }
-
-  const urgentes = obras.filter(o => o.estado !== "terminado" && diasRestantes(o.fecha) >= 0 && diasRestantes(o.fecha) <= 7).length;
-  const proximas = obras.filter(o => o.estado !== "terminado" && diasRestantes(o.fecha) > 7 && diasRestantes(o.fecha) <= 21).length;
-
-  return (
-    <div onClick={e => e.target === e.currentTarget && onClose()} className="modal-fondo" style={{ position:"fixed", inset:0, background:"rgba(15,23,42,0.6)", backdropFilter:"blur(4px)", zIndex:500, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
-      <CerrarConAtras onClose={() => onClose()} />
-      <div className="modal-caja" style={{ background:"var(--mg-surface)", borderRadius:14, width:"100%", maxWidth:440, boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
-        <div style={{ padding:"20px 24px", borderBottom:"1px solid var(--mg-surface-3)", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-          <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:17, fontWeight:700, color:"var(--mg-text)", margin:0 }}>Alertas WhatsApp</h2>
-          <button onClick={onClose} style={{ background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, width:34, height:34, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", color:"var(--mg-text-3)", fontSize:16 }}><Icono n="cerrar" /></button>
-        </div>
-        <div style={{ padding:"20px 24px" }}>
-          <div className="grid-form" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:20 }}>
-            <div style={{ background:"var(--mg-bad-soft)", border:"1px solid var(--mg-bad-line)", borderRadius:10, padding:14, textAlign:"center" }}>
-              <div style={{ fontFamily:"'Sora', sans-serif", fontSize:28, fontWeight:800, color:"var(--mg-bad)" }}>{urgentes}</div>
-              <div style={{ fontSize:11, color:"var(--mg-bad)", fontWeight:600, marginTop:4 }}>URGENTES</div>
-            </div>
-            <div style={{ background:"var(--mg-warn-soft)", border:"1px solid var(--mg-warn-line)", borderRadius:10, padding:14, textAlign:"center" }}>
-              <div style={{ fontFamily:"'Sora', sans-serif", fontSize:28, fontWeight:800, color:"var(--mg-warn)" }}>{proximas}</div>
-              <div style={{ fontSize:11, color:"var(--mg-warn)", fontWeight:600, marginTop:4 }}>PRÓXIMAS</div>
-            </div>
-          </div>
-          <div style={{ marginBottom:16 }}>
-            <label style={{ display:"block", fontSize:12, fontWeight:600, color:"var(--mg-text-2)", marginBottom:6 }}>Número de WhatsApp</label>
-            <input value={numero} onChange={e => setNumero(e.target.value)} placeholder="5491112345678"
-              style={{ width:"100%", padding:"10px 13px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text)", fontFamily:"'Inter', sans-serif", fontSize:14, outline:"none", boxSizing:"border-box" }} />
-            <div style={{ fontSize:11, color:"var(--mg-text-4)", marginTop:5 }}>Código país + área + número, sin espacios ni +</div>
-          </div>
-          <button onClick={guardar} style={{ width:"100%", padding:"10px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, color: saved ? "var(--mg-ok)" : "var(--mg-text-2)", fontFamily:"'Inter', sans-serif", fontSize:13, fontWeight:600, cursor:"pointer", marginBottom:10 }}>
-            {saved ? "Número guardado" : "Guardar número"}
-          </button>
-          <button onClick={() => { enviarWhatsApp(obras, numero); onClose(); }} style={{ width:"100%", padding:"12px", background:"#25D366", border:"none", borderRadius:8, fontFamily:"'Inter', sans-serif", fontSize:14, fontWeight:700, color:"var(--mg-on-ink)", cursor:"pointer" }}>
-            Enviar resumen ahora
-          </button>
         </div>
       </div>
     </div>

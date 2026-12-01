@@ -16,15 +16,20 @@ export function ObrasAceptadasModule({ sesion, proyectos = [], recargarObras }) 
   const [mesFilter, setMesFilter] = useState("");
   const [modalObra, setModalObra] = useState(null);
   const [pasando, setPasando] = useState(null);
+  const [verArchivo, setVerArchivo] = useState(false);   // las ya vinculadas a una obra de Entregas
 
   const isAdmin = sesion.rol === "admin";
   const canEdit = isAdmin || sesion.rol === "operario" || sesion.rol === "arquitecto";
   const canDelete = isAdmin || sesion.rol === "operario";
-  // Las vinculadas a una obra archivada no se muestran
-  const proyectosArchivados = new Set(proyectos.filter(p => p.archivada).map(p => p.id));
-  const obras = obrasTodas.filter(o => !proyectosArchivados.has(o.proyecto_id));
   const proyectosActivos = proyectos.filter(p => !p.archivada).sort((a, b) => a.nombre.localeCompare(b.nombre));
   const obraEnEntregas = o => proyectos.find(p => p.id === o.proyecto_id);
+  // Una obra aceptada vinculada a una obra de Entregas pasa sola al archivo de esta pestaña ("Vinculadas a Entregas");
+  // sus archivos se siguen viendo en la ficha de la obra. Las vinculadas a una obra archivada no se muestran.
+  const proyectosArchivados = new Set(proyectos.filter(p => p.archivada).map(p => p.id));
+  const sinArchivar = obrasTodas.filter(o => !proyectosArchivados.has(o.proyecto_id));
+  const archivadas = sinArchivar.filter(o => obraEnEntregas(o));
+  const obras = verArchivo ? archivadas : sinArchivar.filter(o => !obraEnEntregas(o));
+  const avisarArchivada = nombre => avisar(`"${nombre}" quedó vinculada a Entregas y pasó al archivo de Obras Aceptadas ("Vinculadas a Entregas"). Sus archivos se ven en la ficha de la obra.`, { tipo: "ok" });
   // Una obra ya pasada a Entregas se llama como allá (un solo nombre en todas las pestañas)
   const nombreDe = o => obraEnEntregas(o)?.nombre || o.nombre;
 
@@ -43,6 +48,7 @@ export function ObrasAceptadasModule({ sesion, proyectos = [], recargarObras }) 
         try {
           await updateObraAceptada(o.id, { proyecto_id: v, nombre: proyectosActivos.find(p => p.id === v).nombre, updated_at: new Date().toISOString() });
           await loadObras();
+          avisarArchivada(proyectosActivos.find(p => p.id === v).nombre);
         } catch (e) { avisar(`No se pudo vincular: ${e.message}`, { tipo: "error" }); }
         setPasando(null);
         return;
@@ -56,6 +62,7 @@ export function ObrasAceptadasModule({ sesion, proyectos = [], recargarObras }) 
       });
       await updateObraAceptada(o.id, { proyecto_id: proyecto.id, updated_at: new Date().toISOString() });
       await Promise.all([loadObras(), recargarObras()]);
+      avisarArchivada(o.nombre);
     } catch (e) { avisar(`No se pudo crear la obra en Entregas: ${e.message}`, { tipo: "error" }); }
     setPasando(null);
   }
@@ -115,8 +122,14 @@ export function ObrasAceptadasModule({ sesion, proyectos = [], recargarObras }) 
 
       {/* TITLE + FILTERS */}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:16, flexWrap:"wrap", gap:12 }}>
-        <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:18, fontWeight:700, color:"var(--mg-text)", margin:0 }}>Obras Aceptadas</h2>
-        {canEdit && (
+        <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
+          <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:18, fontWeight:700, color:"var(--mg-text)", margin:0 }}>{verArchivo ? "Vinculadas a Entregas" : "Obras Aceptadas"}</h2>
+          <button onClick={() => setVerArchivo(v => !v)} title={verArchivo ? "Volver a las obras aceptadas sin pasar a Entregas" : "Obras aceptadas que ya están vinculadas a una obra de Entregas"}
+            style={{ padding:"6px 12px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text-2)", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:"'Inter', sans-serif", display:"inline-flex", alignItems:"center", gap:6 }}>
+            {verArchivo ? <><Icono n="flechaIzq" /> Volver</> : <><Icono n="archivo" /> Archivo: vinculadas a Entregas ({archivadas.length})</>}
+          </button>
+        </div>
+        {canEdit && !verArchivo && (
           <button onClick={() => setModalObra("nueva")}
             style={{ padding:"8px 18px", background:"var(--mg-text)", border:"none", borderRadius:8, color:"var(--mg-on-ink)", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:"'Inter', sans-serif" }}>
             + Nueva obra
@@ -304,6 +317,8 @@ Se cambia también en Entregas y en todas las pestañas.`, { boton: "Cambiar en 
       if (renombrar) { await renombrarObra(destino.id, { nombre: renombrar }); await recargarObras?.(); }
       await onSave();
       onClose();
+      // Recién vinculada a una obra de Entregas: pasa al archivo de esta pestaña
+      if (form.proyecto_id && !vinculadaAntes) avisar(`"${nombreFinal}" quedó vinculada a Entregas y pasó al archivo de Obras Aceptadas ("Vinculadas a Entregas"). Sus archivos se ven en la ficha de la obra.`, { tipo: "ok" });
     } catch (e) { avisar("Error al guardar: " + e.message, { tipo: "error" }); }
     setSaving(false);
   }

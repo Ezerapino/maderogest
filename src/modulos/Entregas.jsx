@@ -1,7 +1,7 @@
 // Pestaña Entregas
 import { useState, useEffect } from "react";
 import { avisar, confirmar } from "../lib/avisos.js";
-import { agregarHistorial, crearObraConEntrega, crearRegistrosEntrega, eliminarEntregaDefinitiva, eliminarObraDefinitiva, enviarAvisoAhora, getAgregados, insertAgregado, nombreEntrega, patchEntregas, patchProyecto, renombrarObra, sincronizarEntrega, upsertObra } from "../lib/datos.js";
+import { agregarHistorial, crearObraConEntrega, crearRegistrosEntrega, eliminarEntregaDefinitiva, eliminarObraDefinitiva, enviarAvisoAhora, getAgregados, insertAgregado, nombreEntrega, patchEntregas, patchProyecto, renombrarObra, sincronizarEntrega, sincronizarPanol, upsertObra } from "../lib/datos.js";
 import { buscarParecidos, diasRestantes, formatDate, getStatus, uid } from "../lib/formato.js";
 import { generarPDF } from "../lib/pdf.js";
 import { mueblesDeEntrega } from "../lib/tandas.js";
@@ -10,7 +10,6 @@ import { ESTADO_LABELS, PRIORIDAD_ESTADO, SC_ENTREGA, STATUS_META, estadoEntrega
 import { linkFicha, navegar, useRuta, volver } from "../lib/rutas.js";
 import { DIAS_RIESGO, PROD_MINIMA_RIESGO } from "../lib/riesgo.js";
 import { FichaObra } from "./FichaObra.jsx";
-import { RevisarNombres } from "./RevisarNombres.jsx";
 import { FiltroMes, ListaRemito, MenuMas, ModalEntregar, UltimoAviso } from "../components/comunes.jsx";
 import { ModalInformeIA } from "./Produccion.jsx";
 import { CerrarConAtras } from "../lib/atras.js";
@@ -24,7 +23,6 @@ export function EntregasModule({ sesion, obras, proyectos, tandas = [], recargar
   const [modal, setModal] = useState(null); // { modo: "nueva-obra" | "editar-obra" | "nueva-entrega" | "editar-entrega", proyecto, entrega }
   const [detalleId, setDetalleId] = useState(null);
   const [verArchivo, setVerArchivo] = useState(false);
-  const [verNombres, setVerNombres] = useState(false);
   const [entregando, setEntregando] = useState(null);   // entrega que se está por marcar como entregada
   const [guardando, setGuardando] = useState(false);
   const [informeIA, setInformeIA] = useState(null);
@@ -100,6 +98,13 @@ export function EntregasModule({ sesion, obras, proyectos, tandas = [], recargar
         await agregarHistorial({ obra_id: e.id, obra_nombre: e.nombre, usuario_id: sesion.id, usuario_nombre: sesion.nombre, accion: existente ? "editó" : "creó", detalle: existente ? "Entrega actualizada" : "Entrega agregada" });
         if (existente) await sincronizarEntrega(e);
         else await crearRegistrosEntrega(e);
+        // Pasó a "Terminado" desde el formulario: se archiva igual que con "Entregar"
+        if (e.estado === "terminado" && (existente?.estado || "pendiente") !== "terminado") {
+          try {
+            const r = await archivarEntregada(e, new Date().toISOString());
+            avisar(r.obraArchivada ? `"${e.nombre}" entregada. Era la última: la obra pasó a "Archivo".` : `"${e.nombre}" entregada y archivada (queda en "Archivo").`, { tipo: "ok" });
+          } catch (err) { avisar(`Se guardó como entregada, pero no se pudo archivar: ${err.message}`, { tipo: "error" }); }
+        }
       }
       await recargarObras();
       setModal(null);
@@ -107,19 +112,78 @@ export function EntregasModule({ sesion, obras, proyectos, tandas = [], recargar
     setGuardando(false);
   }
 
-  // Solo cambia el estado (no reescribe la entrega entera, para no pisar lo que otro haya editado) y se puede deshacer
+  // Al entregarse, la entrega se archiva sola (y con ella su tarjeta de Producción y su lista de Materiales;
+  // la de Avance de Obra sigue a la vista hasta que se marque "Obra finalizada"). Si a la obra ya no le quedan
+  // entregas sin entregar, se archiva la obra entera (con sus tandas y materiales generales).
+  // Devuelve cómo deshacerlo: { obraArchivada, deshacer() }.
+  async function archivarEntregada(e, ahora) {
+    const p = proyectoDe(e);
+    const quedan = p ? entregas.filter(x => x.proyecto_id === p.id && x.id !== e.id && x.estado !== "terminado") : [];
+    const obraArchivada = !!p && !quedan.length;
+    if (obraArchivada) {
+      await patchEntregas(`proyecto_id=eq.${p.id}&archivada=is.false`, { archivada: true, archivada_en: ahora });
+      await patchProyecto(p.id, { archivada: true, archivada_en: ahora });
+    } else {
+      await patchEntregas(`id=eq.${e.id}`, { archivada: true, archivada_en: ahora });
+    }
+    await agregarHistorial({ obra_id: e.id, obra_nombre: e.nombre, usuario_id: sesion.id, usuario_nombre: sesion.nombre, accion: "archivó", detalle: obraArchivada ? "Entregada: obra archivada sola (no le quedan entregas)" : "Entregada: archivada sola" }).catch(() => {});
+    return {
+      obraArchivada,
+      async deshacer() {
+        if (obraArchivada) {
+          await patchEntregas(`proyecto_id=eq.${p.id}&archivada_en=eq.${encodeURIComponent(ahora)}`, { archivada: false, archivada_en: null });
+          await patchProyecto(p.id, { archivada: false, archivada_en: null });
+        } else {
+          await patchEntregas(`id=eq.${e.id}`, { archivada: false, archivada_en: null });
+        }
+      },
+    };
+  }
+
+  // Solo cambia el estado (no reescribe la entrega entera, para no pisar lo que otro haya editado), la archiva y se puede deshacer
   async function marcarEntregada(e, remito = []) {
     const antes = e.estado || "pendiente";
     const remitoAntes = e.remito || [];
+    const ahora = new Date().toISOString();
+    let archivo = null;
     try {
-      await patchEntregas(`id=eq.${e.id}`, { estado: "terminado", ...(remito.length ? { remito: [...remitoAntes, ...remito] } : {}), editado_por: sesion.id, editado_en: new Date().toISOString() });
+      await patchEntregas(`id=eq.${e.id}`, { estado: "terminado", ...(remito.length ? { remito: [...remitoAntes, ...remito] } : {}), editado_por: sesion.id, editado_en: ahora });
+      try { archivo = await archivarEntregada(e, ahora); }
+      catch (err) { avisar(`Se marcó como entregada, pero no se pudo archivar: ${err.message}`, { tipo: "error" }); }
       await recargarObras();
     } catch (err) { avisar(`No se pudo marcar como entregada: ${err.message}`, { tipo: "error" }); return; }
     setDetalleId(null);
-    avisar(`"${e.nombre}" marcada como entregada.`, { tipo: "ok", deshacer: async () => {
-      try { await patchEntregas(`id=eq.${e.id}`, { estado: antes, ...(remito.length ? { remito: remitoAntes } : {}) }); await recargarObras(); }
+    const texto = !archivo ? `"${e.nombre}" marcada como entregada.`
+      : archivo.obraArchivada ? `"${e.nombre}" entregada. Era la última: la obra pasó a "Archivo".`
+      : `"${e.nombre}" entregada y archivada (queda en "Archivo").`;
+    avisar(texto, { tipo: "ok", deshacer: async () => {
+      try {
+        if (archivo) await archivo.deshacer();
+        await patchEntregas(`id=eq.${e.id}`, { estado: antes, ...(remito.length ? { remito: remitoAntes } : {}) });
+        await recargarObras();
+      }
       catch (err) { avisar(`No se pudo deshacer: ${err.message}`, { tipo: "error" }); }
     } });
+  }
+
+  // Eliminar sin pasar por el archivo (solo admin; pide confirmación y no se puede deshacer)
+  async function eliminarObra(p) {
+    const suyas = obras.filter(e => e.proyecto_id === p.id);
+    if (!await confirmar(`¿Eliminar DEFINITIVAMENTE la obra "${p.nombre}"?\n\nSe borran sus ${suyas.length} entrega(s) y todo lo vinculado en las otras pestañas: materiales, avance de producción (con sus tandas), avance de obra (con fotos e informes) y obras aceptadas.\n\nNo se puede deshacer.`, { boton: "Eliminar definitivamente" })) return;
+    setGuardando(true);
+    try { await eliminarObraDefinitiva(p.id, suyas.map(e => e.id)); sincronizarPanol(); await recargarObras(); avisar(`Obra "${p.nombre}" eliminada.`, { tipo: "ok" }); }
+    catch (err) { avisar(`No se pudo eliminar: ${err.message}`, { tipo: "error" }); await recargarObras(); }
+    setGuardando(false);
+  }
+  async function eliminarEntrega(e) {
+    const p = proyectoDe(e);
+    // Si es la única entrega de la obra, se elimina la obra entera
+    if (p && obras.filter(x => x.proyecto_id === p.id).length <= 1) return eliminarObra(p);
+    if (!await confirmar(`¿Eliminar DEFINITIVAMENTE la entrega "${e.nombre}"?\n\nSe borran también sus materiales, su avance de producción y su avance de obra (con fotos e informes).\n\nNo se puede deshacer.`, { boton: "Eliminar definitivamente" })) return;
+    setGuardando(true);
+    try { await eliminarEntregaDefinitiva(e.id); sincronizarPanol(); await recargarObras(); avisar(`Entrega "${e.nombre}" eliminada.`, { tipo: "ok" }); }
+    catch (err) { avisar(`No se pudo eliminar: ${err.message}`, { tipo: "error" }); await recargarObras(); }
+    setGuardando(false);
   }
 
   async function archivarObra(p) {
@@ -219,12 +283,6 @@ export function EntregasModule({ sesion, obras, proyectos, tandas = [], recargar
             style={{ padding:"6px 12px", background:"var(--mg-accent-soft)", border:"1px solid var(--mg-accent-line)", borderRadius:8, color:"var(--mg-accent-strong)", fontSize:12, fontWeight:600, cursor:"pointer" }}>
             <Icono n="lista" /> Tablero del taller
           </button>
-          {isAdmin && (
-            <button onClick={() => setVerNombres(true)} title="Ver dónde una misma obra quedó escrita distinto (Obras Aceptadas, Materiales, Producción) y corregirlo"
-              style={{ padding:"6px 12px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text-2)", fontSize:12, fontWeight:600, cursor:"pointer" }}>
-              <Icono n="editar" /> Revisar nombres
-            </button>
-          )}
         </div>
         <div className="barra-filtros" style={{ display:"flex", gap:4, background:"var(--mg-surface)", border:"1px solid var(--mg-line)", borderRadius:10, padding:4 }}>
           {[
@@ -285,7 +343,13 @@ export function EntregasModule({ sesion, obras, proyectos, tandas = [], recargar
                   <div style={{ display:"flex", gap:4, flexShrink:0 }}>
                     {puedeInformeIA && <button title="Informe de la obra con IA" onClick={() => setInformeIA(p)} style={{ ...btnIcono, border:"1px solid var(--mg-violeta-line)", background:"var(--mg-violeta-soft)", color:"var(--mg-violeta)" }}><Icono n="ia" /></button>}
                     <button title="Editar obra" onClick={() => setModal({ modo:"editar-obra", proyecto:p })} style={btnIcono}><Icono n="editar" /></button>
-                    {puedeArchivar && <MenuMas estiloBoton={btnIcono} titulo="Más acciones de la obra" opciones={[{ texto: "Archivar obra", icono: "archivo", peligro: true, onClick: () => archivarObra(p) }]} />}
+                    {puedeArchivar && <MenuMas estiloBoton={btnIcono} titulo="Más acciones de la obra" opciones={[
+                      { texto: "Archivar obra", icono: "archivo", onClick: () => archivarObra(p) },
+                      ...(isAdmin ? [
+                        ...(todas.length > 1 ? todas.map(e => ({ texto: `Eliminar ${e.etiqueta || "entrega"}`, icono: "cerrar", peligro: true, onClick: () => eliminarEntrega(e) })) : []),
+                        { texto: "Eliminar obra", icono: "basura", peligro: true, onClick: () => eliminarObra(p) },
+                      ] : []),
+                    ]} />}
                   </div>
                 </div>
                 {(p.lugar || p.orden_trabajo) && (
@@ -365,7 +429,6 @@ export function EntregasModule({ sesion, obras, proyectos, tandas = [], recargar
 
       {entregando && <ModalEntregar entrega={entregando} onClose={() => setEntregando(null)} onConfirmar={r => marcarEntregada(entregando, r)} />}
 
-      {verNombres && <RevisarNombres obras={obras} proyectos={proyectos} onClose={() => setVerNombres(false)} onCambio={recargarObras} />}
 
       {verArchivo && <ArchivoObras obras={obras} proyectos={proyectos} sesion={sesion} onClose={() => setVerArchivo(false)} onCambio={recargarObras} />}
 

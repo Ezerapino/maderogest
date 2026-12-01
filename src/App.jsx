@@ -12,7 +12,7 @@ import { alertasMateriales } from "./lib/materiales.js";
 import { riesgosDeEntregas } from "./lib/riesgo.js";
 import { RUTAS_PESTANAS, navegar, useRuta } from "./lib/rutas.js";
 import { ObrasAceptadasModule } from "./modulos/Aceptadas.jsx";
-import { ConfigWhatsApp, GestionUsuarios } from "./modulos/Administracion.jsx";
+import { GestionUsuarios } from "./modulos/Administracion.jsx";
 import { AvanceObraModule } from "./modulos/AvanceObra.jsx";
 import { EntregasModule } from "./modulos/Entregas.jsx";
 import { HistorialModule } from "./modulos/Historial.jsx";
@@ -32,7 +32,6 @@ function Aplicacion() {
   const [cargando, setCargando] = useState(true);
   const ruta = useRuta();
   const [showUsuarios, setShowUsuarios] = useState(false);
-  const [showWA, setShowWA] = useState(false);
   const [abrirProduccion, setAbrirProduccion] = useState(null);   // obra a abrir en Producción (pistola del taller)
 
   async function recargarObras() {
@@ -112,7 +111,6 @@ function Aplicacion() {
 
   function handleLogin(u) { setSesion(u); recargarObras(); }
   async function handleLogout() { await cerrarSesion(); setSesion(null); setObras([]); setProyectos([]); }
-  const entregasActivas = obras.filter(o => !o.archivada);
 
   const isAdmin = sesion?.rol === "admin";
   const isFinanzas = sesion?.rol === "finanzas";
@@ -132,10 +130,6 @@ function Aplicacion() {
     if (!ruta.fichaId && ruta.pestana !== activeTab) navegar(`/${RUTAS_PESTANAS[activeTab]}`, { reemplazar: true });
     if (!ruta.fichaId) document.title = activeTab === "entregas" ? "MaderoGest" : `${{ aceptadas: "Obras Aceptadas", avance: "Producción", avance_obra: "Avance de Obra", materiales: "Materiales", mantenimiento: "Mantenimiento planta", historial: "Historial" }[activeTab]} · MaderoGest`;
   }, [sesion, ruta, activeTab]);
-  const activas = entregasActivas.filter(o => o.estado !== "terminado");
-  const urgentes = activas.filter(o => { const d = diasRestantes(o.fecha); return d >= 0 && d <= 7; });
-  const proximas = activas.filter(o => { const d = diasRestantes(o.fecha); return d > 7 && d <= 21; });
-  const alertCount = urgentes.length + proximas.length;
 
   if (cargando) return (
     <div style={{ minHeight:"100vh", background:"var(--mg-bg)", display:"flex", alignItems:"center", justifyContent:"center", flexDirection:"column", gap:12 }}>
@@ -185,12 +179,6 @@ function Aplicacion() {
               style={{ background: activeTab === "historial" ? "var(--mg-text)" : "transparent", border:"1px solid var(--mg-line)", borderRadius:8, width:38, height:38, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", color: activeTab === "historial" ? "var(--mg-on-ink)" : "var(--mg-text-2)" }}><Icono n="historial" tam={17} /></button>
           )}
 
-          {/* WhatsApp */}
-          <button onClick={() => setShowWA(true)} className="btn-icon" title="WhatsApp"
-            style={{ position:"relative", background:"transparent", border:"1px solid var(--mg-line)", borderRadius:8, width:38, height:38, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#25D366" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-            {alertCount > 0 && <div style={{ position:"absolute", top:6, right:6, background:"var(--mg-ok)", borderRadius:"50%", width:7, height:7 }} />}
-          </button>
 
           <div style={{ width:1, height:24, background:"var(--mg-line)", margin:"0 4px" }} />
 
@@ -220,7 +208,6 @@ function Aplicacion() {
 
       {/* MODALES GLOBALES */}
       {showUsuarios && isAdmin && <GestionUsuarios onClose={() => setShowUsuarios(false)} />}
-      {showWA && <ConfigWhatsApp obras={entregasActivas} onClose={() => setShowWA(false)} />}
     </div>
   );
 }

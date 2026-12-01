@@ -1,5 +1,4 @@
 // Estaciones de producción y estado de cada entrega
-import { avisar } from "./avisos.js";
 import { calcDurMinAixa, diasRestantes, fmtDurAixa, getStatus, hoyLocal, sinAcentos } from "./formato.js";
 
 export const ESTADO_LABELS = { pendiente: "Pendiente", en_proceso: "En proceso", terminado: "Terminado" };
@@ -75,22 +74,6 @@ export function cambioEstacion(o, nombre, idx, { status, start_date, end_date, s
 export function obraProgressAixa(o) { const st=o.stations||[]; return st.length ? Math.round(st.filter(s=>s.status==='done').length/st.length*100) : 0; }
 export function isDelayedAixa(o) { if(!o.due_date||obraProgressAixa(o)===100) return false; const t=new Date(); t.setHours(0,0,0,0); return t>new Date(o.due_date); }
 export function daysDelayedAixa(o) { if(!o.due_date)return 0; const t=new Date();t.setHours(0,0,0,0); return Math.floor((t-new Date(o.due_date))/86400000); }
-
-// ─── WHATSAPP ─────────────────────────────────────────────────────────────────
-export function enviarWhatsApp(obras, numero) {
-  const activas = obras.filter(o => o.estado !== "terminado");
-  const urgentes = activas.filter(o => diasRestantes(o.fecha) <= 7 && diasRestantes(o.fecha) >= 0);
-  const proximas = activas.filter(o => diasRestantes(o.fecha) > 7 && diasRestantes(o.fecha) <= 21);
-  const vencidas = activas.filter(o => diasRestantes(o.fecha) < 0);
-  if (urgentes.length === 0 && proximas.length === 0 && vencidas.length === 0) { avisar("No hay obras con fechas próximas.", { tipo: "aviso" }); return; }
-  let msg = `*OBRAS GRUPO AIXA S.A.*\nResumen de entregas\n${"—".repeat(30)}\n\n`;
-  if (vencidas.length > 0) { msg += `*VENCIDAS (${vencidas.length})*\n`; vencidas.forEach(o => { msg += `- *${o.nombre}* — ${o.lugar} — Vencida hace ${Math.abs(diasRestantes(o.fecha))} días\n`; }); msg += "\n"; }
-  if (urgentes.length > 0) { msg += `*URGENTES (${urgentes.length})*\n`; urgentes.forEach(o => { const d = diasRestantes(o.fecha); msg += `- *${o.nombre}* — ${o.lugar} — ${d === 0 ? "*HOY*" : `en ${d} días`}\n`; }); msg += "\n"; }
-  if (proximas.length > 0) { msg += `*PRÓXIMAS (${proximas.length})*\n`; proximas.forEach(o => { msg += `- *${o.nombre}* — ${o.lugar} — en ${diasRestantes(o.fecha)} días\n`; }); }
-  const num = (numero || "").replace(/\D/g, "");
-  const url = num ? `https://wa.me/${num}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
-  window.location.href = url;
-}
 
 // Estado de una entrega para las tarjetas (las entregas sin fecha no muestran días)
 export function estadoEntrega(e) {
