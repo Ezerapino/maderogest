@@ -1,5 +1,6 @@
 // Entregas en riesgo: una sola regla para la app (Entregas, Producción, ficha) y el mail de avisos.
-// Sin imports, para poder usarla también desde las funciones del servidor (/api).
+// Solo importa archivos sin imports, para poder usarla también desde las funciones del servidor (/api).
+import { entregaDeTanda } from "./tandas.js";
 //
 // Una entrega está en riesgo si no está entregada, faltan DIAS_RIESGO días o menos (o ya venció) y:
 //  - la producción va por debajo de PROD_MINIMA_RIESGO %, o
@@ -49,11 +50,25 @@ export function proximasPorObra(entregas = []) {
   return m;
 }
 
-// Materiales de una entrega más los generales de su obra si es la próxima a entregar
-function itemsDeEntrega(e, materiales, proximas) {
-  const propia = materiales.find(m => m.obra_id === e.id);
+// Lo que corresponde a una entrega, para el riesgo y los avisos:
+//  - producción: su tarjeta de Avance de Producción (obras de antes) o el promedio de las tandas que van con
+//    ella (obras por tandas: ver entregaDeTanda); null si no tiene nada en producción.
+//  - materiales: los de su lista, los generales de la obra si es la próxima a entregar y los de las tandas que van con ella.
+// produccion: filas de avance_obras con obra_id y stations (y tanda y muebles en las tandas).
+export function datosDeEntrega(e, { entregas = [], produccion = [], materiales = [], proximas = proximasPorObra(entregas) } = {}) {
+  const propia = produccion.find(p => !p.tanda && p.obra_id === e.id);
+  const tandas = produccion.filter(t => t.tanda && t.obra_id === e.proyecto_id && entregaDeTanda(t, entregas)?.id === e.id);
+  const pct = propia ? porcentajeProduccion(propia.stations)
+    : tandas.length ? Math.round(tandas.reduce((s, t) => s + porcentajeProduccion(t.stations), 0) / tandas.length) : null;
+  const lista = materiales.find(m => m.obra_id === e.id);
   const general = e.proyecto_id && proximas.get(e.proyecto_id)?.id === e.id ? materiales.find(m => m.obra_id === e.proyecto_id) : null;
-  return [...(propia?.items || []), ...(general?.items || []).map(it => ({ ...it, general: true }))];
+  const deTandas = tandas.map(t => ({ t, lista: materiales.find(m => m.obra_id === t.id) })).filter(x => x.lista);
+  const items = [
+    ...(lista?.items || []),
+    ...(general?.items || []).map(it => ({ ...it, general: true })),
+    ...deTandas.flatMap(({ t, lista: l }) => (l.items || []).map(it => ({ ...it, tanda: t.tanda }))),
+  ];
+  return { produccion: pct, items, tieneLista: !!(lista || general || deTandas.length) };
 }
 
 // { idEntrega: riesgo } para un conjunto de entregas. diasHasta(fecha) lo pasa quien llama (la app y el servidor
@@ -63,12 +78,8 @@ export function riesgosDeEntregas(entregas, produccion = [], materiales = [], di
   const proximas = proximasPorObra(entregas);
   for (const e of entregas) {
     if (e.archivada || e.estado === "terminado" || !e.fecha) continue;
-    const prod = produccion.find(p => p.obra_id === e.id);
-    const riesgo = evaluarRiesgo({
-      dias: diasHasta(e.fecha), estado: e.estado,
-      produccion: prod ? porcentajeProduccion(prod.stations) : null,
-      ...faltantesMateriales(itemsDeEntrega(e, materiales, proximas)),
-    });
+    const d = datosDeEntrega(e, { entregas, produccion, materiales, proximas });
+    const riesgo = evaluarRiesgo({ dias: diasHasta(e.fecha), estado: e.estado, produccion: d.produccion, ...faltantesMateriales(d.items) });
     if (riesgo) r[e.id] = riesgo;
   }
   return r;

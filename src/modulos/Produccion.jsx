@@ -2,8 +2,9 @@
 import { useState, useEffect } from "react";
 import { BotonFicha, EnviarPorMail, ModalElegirEntrega, ModalSimple, SelectorVista, TablaOrdenable } from "../components/comunes.jsx";
 import { avisar, confirmar } from "../lib/avisos.js";
-import { apiFetch, deleteAixaObraApi, getAixaObras, getAixaUsers, insertAixaObra, modificarFila, vinculoEntregas } from "../lib/datos.js";
-import { fmtDateAixa, fmtDateTimeAixa, fmtDurAixa } from "../lib/formato.js";
+import { apiFetch, crearTanda, deleteAixaObraApi, eliminarTanda, getAixaObras, getAixaUsers, insertAixaObra, modificarFila, sbFetch, sincronizarPanol, vinculoEntregas } from "../lib/datos.js";
+import { fmtDateAixa, fmtDateTimeAixa, fmtDurAixa, uid } from "../lib/formato.js";
+import { entregaDeTanda, mueblesDeTanda } from "../lib/tandas.js";
 import { generarInformeCierre, ofrecerInformeCierre } from "../lib/pdf.js";
 import { cambioEstacion, camposEstacion, daysDelayedAixa, etapaActual, fijarCodigos, isDelayedAixa, mkStations, nuevoCodigo, obraProgressAixa, reindexar } from "../lib/produccion.js";
 import { CerrarConAtras } from "../lib/atras.js";
@@ -14,12 +15,21 @@ import { useVista } from "../lib/vista.js";
 // ═══════════════════════════════════════════════════════════════════════════════
 // AVANCE DE OBRA MODULE (Aixaobra)
 // ═══════════════════════════════════════════════════════════════════════════════
-export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null }) {
+export function AvanceModule({ sesion, entregas = [], proyectos = [], riesgos = {}, abrir = null }) {
   const [aixaObrasTodas, setAixaObras] = useState([]);
   const [showElegirEntrega, setShowElegirEntrega] = useState(false);
   const { activas, archivadas, existentes } = vinculoEntregas(entregas);
-  // Lo de entregas archivadas no se muestra
-  const aixaObras = aixaObrasTodas.filter(o => !archivadas.has(o.obra_id));
+  // Obras nuevas: tandas de producción (obra_id = id de la obra). Su fecha es la de la entrega con la que van.
+  // Lo de entregas u obras archivadas no se muestra.
+  const proyectoDe = id => proyectos.find(p => p.id === id);
+  const aixaObras = aixaObrasTodas
+    .filter(o => o.tanda ? proyectoDe(o.obra_id) && !proyectoDe(o.obra_id).archivada : !archivadas.has(o.obra_id))
+    .map(o => o.tanda ? { ...o, due_date: entregaDeTanda(o, activas)?.fecha || null } : o);
+  const titulo = o => o.tanda ? `${o.name} · ${o.tanda}` : o.name;
+  const riesgoDe = o => riesgos[o.tanda ? entregaDeTanda(o, activas)?.id : o.obra_id];
+  const [modalTanda, setModalTanda] = useState(null);   // { proyecto } nueva | { tanda } renombrar
+  const [modalMueble, setModalMueble] = useState(null); // mueble que se edita
+  const [nuevoMueble, setNuevoMueble] = useState({ nombre: "", cantidad: "1", entrega_id: "", medidas_pendientes: false });
   const [aixaUsers, setAixaUsers] = useState([]);
   const [loading, setLoading] = useState(true);       // solo la carga inicial
   const [guardando, setGuardando] = useState(false);  // guardados: no tapan la pantalla
@@ -76,12 +86,20 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null
   // Filtered obras
   const filtered = aixaObras.filter(o => {
     const q = search.toLowerCase();
-    if (q && !o.name.toLowerCase().includes(q) && !(o.client||'').toLowerCase().includes(q)) return false;
+    if (q && !titulo(o).toLowerCase().includes(q) && !(o.client||'').toLowerCase().includes(q)) return false;
     if (filter === "active") return obraProgressAixa(o) < 100 && !isDelayedAixa(o);
     if (filter === "done") return obraProgressAixa(o) === 100;
     if (filter === "delayed") return isDelayedAixa(o);
     return true;
   });
+
+  // Obras por tandas: una tarjeta por obra con sus tandas adentro (solo las que pasan el filtro)
+  const gruposTandas = [...new Set(filtered.filter(o => o.tanda).map(o => o.obra_id))]
+    .map(id => ({ p: proyectoDe(id), tandas: filtered.filter(o => o.tanda && o.obra_id === id) }))
+    .sort((a, b) => {
+      const fa = a.tandas.map(t => t.due_date || "9999").sort()[0], fb = b.tandas.map(t => t.due_date || "9999").sort()[0];
+      return fa.localeCompare(fb) || a.p.nombre.localeCompare(b.p.nombre);
+    });
 
   // Stats
   const total = aixaObras.length;
@@ -95,7 +113,7 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null
       await modificarFila("avance_obras", editingObra, o => {
         const hist = o.history || [];
         hist.unshift({ user: sesion.nombre, role: sesion.rol, action: `Obra editada`, time: new Date().toISOString() });
-        const datos = existentes.has(o.obra_id)
+        const datos = existentes.has(o.obra_id) || o.tanda
           ? { start_date: start_date||null, description }
           : { name, client, start_date: start_date||null, due_date: due_date||null, description };
         return { ...datos, history: hist };
@@ -235,6 +253,77 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null
     setGuardando(false);
   }
 
+  // ── Tandas de producción (obras nuevas) ──
+  async function guardarTanda({ nombre }) {
+    const n = (nombre || "").trim();
+    if (!n) return;
+    setGuardando(true);
+    try {
+      if (modalTanda.proyecto) {
+        await crearTanda(modalTanda.proyecto, n, sesion);
+        avisar(`Tanda "${n}" creada, con su lista en Materiales.`, { tipo: "ok" });
+      } else {
+        const t = modalTanda.tanda;
+        await modificarFila("avance_obras", t.id, o => {
+          const hist = o.history || [];
+          hist.unshift({ user: sesion.nombre, role: sesion.rol, action: `Tanda renombrada: "${o.tanda}" → "${n}"`, time: new Date().toISOString() });
+          return { tanda: n, history: hist };
+        });
+        await sbFetch(`materiales?obra_id=eq.${t.id}`, { method: "PATCH", body: JSON.stringify({ obra_nombre: `${t.name} · ${n}` }) });
+      }
+      await recargar();
+      setModalTanda(null);
+    } catch (e) { avisar(`No se pudo guardar la tanda. ${e.message || ""}`, { tipo: "error" }); }
+    setGuardando(false);
+  }
+
+  async function borrarTanda(t) {
+    const n = mueblesDeTanda(t).length;
+    if (!await confirmar(`¿Eliminar la tanda "${t.tanda}" de ${t.name}?\n\nSe borran sus estaciones${n ? `, sus ${n} mueble${n !== 1 ? "s" : ""}` : ""} y su lista de materiales (lo reservado en el pañol se libera).\n\nNo se puede deshacer.`, { boton: "Eliminar tanda" })) return;
+    setGuardando(true);
+    try {
+      await eliminarTanda(t.id);
+      sincronizarPanol();
+      setSelectedObra(null); setSection("overview");
+      await recargar();
+    } catch (e) { avisar(`No se pudo eliminar la tanda. ${e.message || ""}`, { tipo: "error" }); }
+    setGuardando(false);
+  }
+
+  // Cambia la lista de muebles de la tanda abierta (sobre lo último guardado) y lo anota en el historial
+  async function cambiarMuebles(cambio, accion) {
+    setGuardando(true);
+    let ok = false;
+    try {
+      await modificarFila("avance_obras", selectedObra, o => {
+        const muebles = cambio(o.muebles || []);
+        if (!muebles) return null;
+        const hist = o.history || [];
+        hist.unshift({ user: sesion.nombre, role: sesion.rol, action: accion, time: new Date().toISOString() });
+        return { muebles, history: hist };
+      });
+      await recargar();
+      ok = true;
+    } catch (e) { avisar(`No se pudo guardar el mueble. ${e.message || ""}`, { tipo: "error" }); }
+    setGuardando(false);
+    return ok;
+  }
+  const nombreEntregaDe = id => { const e = activas.find(x => x.id === id); return e ? (e.etiqueta || "Entrega") : "sin asignar"; };
+  async function agregarMueble() {
+    const nombre = nuevoMueble.nombre.trim();
+    if (!nombre) return;
+    const m = { id: uid(), nombre, cantidad: Math.max(1, parseInt(nuevoMueble.cantidad) || 1), entrega_id: nuevoMueble.entrega_id || null, medidas_pendientes: !!nuevoMueble.medidas_pendientes };
+    if (await cambiarMuebles(ms => [...ms, m], `Mueble agregado: "${nombre}" ×${m.cantidad} (${nombreEntregaDe(m.entrega_id)})${m.medidas_pendientes ? " · medidas pendientes" : ""}`))
+      setNuevoMueble(f => ({ ...f, nombre: "", cantidad: "1", medidas_pendientes: false }));
+  }
+  function cambiarMueble(m, datos, accion) {
+    return cambiarMuebles(ms => ms.some(x => x.id === m.id) ? ms.map(x => x.id === m.id ? { ...x, ...datos } : x) : null, accion);
+  }
+  async function quitarMueble(m) {
+    if (!await confirmar(`¿Quitar "${m.nombre}" de la tanda?`)) return;
+    cambiarMuebles(ms => ms.filter(x => x.id !== m.id), `Mueble quitado: "${m.nombre}"`);
+  }
+
   if (loading) return <div style={{ textAlign:"center", padding:"60px 0", color:"#94A3B8", fontSize:13 }}>Cargando avance de obras...</div>;
   // Aviso chico mientras se guarda (en vez de tapar la pantalla con "Cargando")
   const indicadorGuardando = guardando && (
@@ -260,9 +349,15 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null
         {/* Obra title & tabs */}
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20, flexWrap:"wrap", gap:10 }}>
           <div style={{ display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
-            <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:20, fontWeight:700, color:"#1A2B4A", margin:0 }}>{obra.name}</h2>
-            <BotonFicha entrega={entregas.find(e => e.id === obra.obra_id)} />
-            <button onClick={() => setEtiquetasDe(obra)} title="Etiquetas de 62 × 100 mm con los códigos de barras de INICIO y FIN de cada estación, para la pistola del taller"
+            <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:20, fontWeight:700, color:"#1A2B4A", margin:0 }}>{obra.name}{obra.tanda && <span style={{ fontWeight:600, color:"#2563EB" }}> · {obra.tanda}</span>}</h2>
+            <BotonFicha entrega={obra.tanda ? { proyecto_id: obra.obra_id, nombre: obra.name } : entregas.find(e => e.id === obra.obra_id)} />
+            {obra.tanda && canManageStations && <>
+              <button onClick={() => setModalTanda({ tanda: obra })} title="Cambiar el nombre de la tanda"
+                style={{ padding:"6px 12px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#1A2B4A", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:"'Inter', sans-serif" }}><Icono n="editar" /> Renombrar tanda</button>
+              <button onClick={() => borrarTanda(obra)} title="Eliminar la tanda"
+                style={{ padding:"6px 12px", background:"#FEF2F2", border:"1px solid #FECACA", borderRadius:8, color:"#DC2626", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:"'Inter', sans-serif" }}><Icono n="basura" /> Eliminar tanda</button>
+            </>}
+            <button onClick={() => setEtiquetasDe({ ...obra, name: titulo(obra) })} title="Etiquetas de 62 × 100 mm con los códigos de barras de INICIO y FIN de cada estación, para la pistola del taller"
               style={{ padding:"6px 14px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#1A2B4A", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:"'Inter', sans-serif", display:"flex", alignItems:"center", gap:4 }}>
               <Icono n="imprimir" /> Etiquetas (códigos)
             </button>
@@ -274,8 +369,8 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null
             )}
           </div>
           <div className="barra-filtros" style={{ display:"flex", gap:4, background:"#ffffff", border:"1px solid #E8ECF0", borderRadius:10, padding:4 }}>
-            {["overview","stations","history","clarifications"].map(s => {
-              const labels = { overview:"Resumen", stations:"Estaciones", history:"Historial", clarifications:"Aclaraciones" };
+            {["overview", ...(obra.tanda ? ["muebles"] : []), "stations","history","clarifications"].map(s => {
+              const labels = { overview:"Resumen", muebles:`Muebles (${mueblesDeTanda(obra).length})`, stations:"Estaciones", history:"Historial", clarifications:"Aclaraciones" };
               return (
                 <button key={s} onClick={() => setSection(s)} style={{ padding:"6px 14px", borderRadius:7, border:"none", background: section===s ? "#1A2B4A" : "transparent", color: section===s ? "#ffffff" : "#64748B", fontFamily:"'Inter', sans-serif", fontSize:12, fontWeight: section===s ? 600 : 400, cursor:"pointer" }}>
                   {labels[s]}
@@ -293,7 +388,7 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null
               <div style={{ display:"flex", gap:24, flexWrap:"wrap", marginBottom:16 }}>
                 <div><div style={{ fontSize:11, color:"#94A3B8" }}>Cliente</div><div style={{ fontSize:15, fontWeight:700, color:"#1A2B4A" }}>{obra.client || "—"}</div></div>
                 <div><div style={{ fontSize:11, color:"#94A3B8" }}>Inicio</div><div style={{ fontSize:15, fontWeight:700, color:"#1A2B4A" }}>{fmtDateAixa(obra.start_date)}</div></div>
-                <div><div style={{ fontSize:11, color:"#94A3B8" }}>Entrega</div><div style={{ fontSize:15, fontWeight:700, color:"#1A2B4A" }}>{fmtDateAixa(obra.due_date)}</div></div>
+                <div><div style={{ fontSize:11, color:"#94A3B8" }}>{obra.tanda ? "Va con" : "Entrega"}</div><div style={{ fontSize:15, fontWeight:700, color:"#1A2B4A" }}>{obra.tanda ? (() => { const e = entregaDeTanda(obra, activas); return e ? `${e.etiqueta || "Entrega"} · ${fmtDateAixa(e.fecha)}` : "Sin entregas pendientes con fecha"; })() : fmtDateAixa(obra.due_date)}</div></div>
                 {obra.due_date && (() => {
                   const dd = daysDelayedAixa(obra);
                   if (dd > 0 && pct < 100) return <div style={{ padding:"5px 12px", borderRadius:7, background:"#FEF2F2", border:"1px solid #FECACA", color:"#DC2626", fontWeight:700, fontSize:13 }}><Icono n="alerta" /> {dd} días de retraso</div>;
@@ -329,6 +424,78 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null
             </div>
           </div>
         )}
+
+        {/* MUEBLES de la tanda: cada uno se asigna a una entrega de la obra */}
+        {section === "muebles" && obra.tanda && (() => {
+          const muebles = mueblesDeTanda(obra);
+          const entregasObra = activas.filter(e => e.proyecto_id === obra.obra_id).sort((a, b) => (a.fecha || "9999").localeCompare(b.fecha || "9999"));
+          const textoEntrega = e => `${e.etiqueta || "Entrega"}${e.estado === "terminado" ? " (entregada)" : e.fecha ? ` (${fmtDateAixa(e.fecha)})` : " (sin fecha)"}`;
+          const asignada = m => entregasObra.some(e => e.id === m.entrega_id) ? m.entrega_id : "";
+          const unidades = ms => ms.reduce((n, m) => n + (Number(m.cantidad) || 1), 0);
+          const sinAsignar = muebles.filter(m => !asignada(m));
+          const pendientes = muebles.filter(m => m.medidas_pendientes);
+          const inp = { padding:"8px 10px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#1A2B4A", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none" };
+          return (
+            <div>
+              <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:14 }}>
+                {entregasObra.map(e => { const n = unidades(muebles.filter(m => m.entrega_id === e.id)); return n ? <span key={e.id} style={{ padding:"4px 10px", borderRadius:99, background:"#EFF6FF", border:"1px solid #BFDBFE", color:"#1D4ED8", fontSize:12, fontWeight:600 }}>{textoEntrega(e)}: {n} u.</span> : null; })}
+                {sinAsignar.length > 0 && <span style={{ padding:"4px 10px", borderRadius:99, background:"#F8FAFC", border:"1px solid #E2E8F0", color:"#64748B", fontSize:12, fontWeight:600 }}>Sin asignar: {unidades(sinAsignar)} u.</span>}
+                {pendientes.length > 0 && <span style={{ padding:"4px 10px", borderRadius:99, background:"#FFF7ED", border:"1px solid #FED7AA", color:"#C2410C", fontSize:12, fontWeight:600 }}><Icono n="regla" /> {pendientes.length} con medidas pendientes</span>}
+              </div>
+              {sinAsignar.length > 0 && entregasObra.length > 0 && canManageStations && (
+                <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:12, fontSize:12, color:"#64748B", flexWrap:"wrap" }}>
+                  Asignar los {sinAsignar.length} sin asignar a:
+                  <select value="" disabled={guardando} onChange={ev => { const id = ev.target.value; if (id) cambiarMuebles(ms => ms.map(m => entregasObra.some(e => e.id === m.entrega_id) ? m : { ...m, entrega_id: id }), `${sinAsignar.length} mueble(s) sin asignar → ${nombreEntregaDe(id)}`); }} style={{ ...inp, padding:"5px 8px", fontSize:12 }}>
+                    <option value="">— Elegí la entrega —</option>
+                    {entregasObra.map(e => <option key={e.id} value={e.id}>{textoEntrega(e)}</option>)}
+                  </select>
+                </div>
+              )}
+              <div style={{ background:"#ffffff", border:"1px solid #E8ECF0", borderRadius:12, overflow:"hidden", marginBottom:14 }}>
+                {muebles.length === 0 ? <div style={{ padding:24, textAlign:"center", color:"#94A3B8", fontSize:13 }}>Sin muebles cargados en esta tanda.</div>
+                  : muebles.map((m, i) => (
+                  <div key={m.id || i} style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 14px", borderTop: i ? "1px solid #F1F5F9" : "none", flexWrap:"wrap" }}>
+                    <div style={{ flex:"1 1 180px", minWidth:0 }}>
+                      <div style={{ fontSize:14, fontWeight:600, color:"#1A2B4A" }}>{m.nombre} <span style={{ color:"#2563EB" }}>×{Number(m.cantidad) || 1}</span></div>
+                    </div>
+                    <select value={asignada(m)} disabled={guardando || !canManageStations} title="Entrega con la que va este mueble"
+                      onChange={ev => cambiarMueble(m, { entrega_id: ev.target.value || null }, `"${m.nombre}" → ${nombreEntregaDe(ev.target.value)}`)}
+                      style={{ ...inp, padding:"5px 8px", fontSize:12, maxWidth:220, color: asignada(m) ? "#1A2B4A" : "#94A3B8" }}>
+                      <option value="">Sin asignar</option>
+                      {entregasObra.map(e => <option key={e.id} value={e.id}>{textoEntrega(e)}</option>)}
+                    </select>
+                    <button disabled={guardando || !canManageStations} title="Marcar si todavía faltan las medidas de obra"
+                      onClick={() => cambiarMueble(m, { medidas_pendientes: !m.medidas_pendientes }, `"${m.nombre}": ${m.medidas_pendientes ? "medidas confirmadas" : "medidas pendientes"}`)}
+                      style={{ padding:"5px 10px", borderRadius:99, fontSize:11, fontWeight:700, cursor:"pointer", border:`1px solid ${m.medidas_pendientes ? "#FED7AA" : "#A7F3D0"}`, background: m.medidas_pendientes ? "#FFF7ED" : "#ECFDF5", color: m.medidas_pendientes ? "#C2410C" : "#059669" }}>
+                      <Icono n="regla" /> {m.medidas_pendientes ? "Medidas pendientes" : "Medidas OK"}
+                    </button>
+                    {canManageStations && <>
+                      <button disabled={guardando} onClick={() => setModalMueble(m)} title="Editar" style={{ padding:"4px 8px", fontSize:11, border:"1px solid #E2E8F0", borderRadius:5, background:"#F8FAFC", color:"#64748B", cursor:"pointer" }}><Icono n="editar" /></button>
+                      <button disabled={guardando} onClick={() => quitarMueble(m)} title="Quitar" style={{ padding:"4px 8px", fontSize:11, border:"1px solid #FECACA", borderRadius:5, background:"#FEF2F2", color:"#DC2626", cursor:"pointer" }}><Icono n="cerrar" /></button>
+                    </>}
+                  </div>
+                ))}
+              </div>
+              {canManageStations && (
+                <div style={{ background:"#ffffff", border:"1.5px dashed #CBD5E1", borderRadius:12, padding:"14px 16px", display:"flex", flexWrap:"wrap", gap:8, alignItems:"center" }}>
+                  <input value={nuevoMueble.nombre} onChange={e => setNuevoMueble(f => ({ ...f, nombre: e.target.value }))} placeholder="Mueble (ej: Banco 1,80 m)"
+                    onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); agregarMueble(); } }} style={{ ...inp, flex:"2 1 180px" }} />
+                  <input type="number" min="1" value={nuevoMueble.cantidad} onChange={e => setNuevoMueble(f => ({ ...f, cantidad: e.target.value }))} title="Cantidad" style={{ ...inp, width:70 }} />
+                  <select value={nuevoMueble.entrega_id} onChange={e => setNuevoMueble(f => ({ ...f, entrega_id: e.target.value }))} title="Entrega con la que va" style={{ ...inp, flex:"1 1 150px" }}>
+                    <option value="">Sin asignar</option>
+                    {entregasObra.map(e => <option key={e.id} value={e.id}>{textoEntrega(e)}</option>)}
+                  </select>
+                  <label style={{ display:"flex", alignItems:"center", gap:5, fontSize:12, color:"#475569", cursor:"pointer" }}>
+                    <input type="checkbox" checked={nuevoMueble.medidas_pendientes} onChange={e => setNuevoMueble(f => ({ ...f, medidas_pendientes: e.target.checked }))} /> Medidas pendientes
+                  </label>
+                  <button onClick={agregarMueble} disabled={!nuevoMueble.nombre.trim() || guardando}
+                    style={{ padding:"9px 18px", background: nuevoMueble.nombre.trim() ? "#1A2B4A" : "#CBD5E1", border:"none", borderRadius:8, color:"#ffffff", fontSize:13, fontWeight:600, cursor: nuevoMueble.nombre.trim() ? "pointer" : "not-allowed", fontFamily:"'Inter', sans-serif" }}>Agregar mueble</button>
+                </div>
+              )}
+              <div style={{ fontSize:12, color:"#94A3B8", marginTop:10 }}>Cada entrega muestra en Entregas los muebles que tiene asignados, junto con los que se cargan en la entrega misma.</div>
+            </div>
+          );
+        })()}
 
         {/* STATIONS */}
         {section === "stations" && (
@@ -446,6 +613,14 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null
         )}
 
         {etiquetasDe && <ModalEtiquetas obra={etiquetasDe} onClose={() => setEtiquetasDe(null)} />}
+        {modalTanda && <ModalSimple title="Renombrar tanda" onClose={() => setModalTanda(null)} onSave={guardarTanda}
+          fields={[{ key:"nombre", label:"Nombre de la tanda", type:"text", required:true, initial: modalTanda.tanda?.tanda || "" }]} />}
+        {modalMueble && <ModalSimple title="Editar mueble" onClose={() => setModalMueble(null)}
+          onSave={async d => { if (await cambiarMueble(modalMueble, { nombre: d.nombre.trim(), cantidad: Math.max(1, parseInt(d.cantidad) || 1) }, `Mueble editado: "${d.nombre.trim()}" ×${Math.max(1, parseInt(d.cantidad) || 1)}`)) setModalMueble(null); }}
+          fields={[
+            { key:"nombre", label:"Mueble", type:"text", required:true, initial: modalMueble.nombre },
+            { key:"cantidad", label:"Cantidad", type:"number", initial: String(modalMueble.cantidad || 1) },
+          ]} />}
 
         {/* Station Modal */}
         {showStationModal && editingStation !== null && (() => {
@@ -519,15 +694,49 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null
       ) : vista === "tabla" ? (
         <TablaOrdenable filas={filtered} onFila={o => { setSelectedObra(o.id); setSection("overview"); }} ordenInicial={{ clave: "entrega", asc: true }}
           columnas={[
-            { clave: "obra", titulo: "Obra", valor: o => o.name, celda: o => <><b>{o.name}</b>{o.client ? <div style={{ fontSize:12, color:"#94A3B8" }}>{o.client}</div> : null}</> },
+            { clave: "obra", titulo: "Obra", valor: o => titulo(o), celda: o => <><b>{o.name}</b>{o.tanda && <span style={{ color:"#2563EB", fontWeight:600 }}> · {o.tanda}</span>}{o.client ? <div style={{ fontSize:12, color:"#94A3B8" }}>{o.client}</div> : null}</> },
             { clave: "entrega", titulo: "Entrega", valor: o => o.due_date || "", celda: o => o.due_date ? fmtDateAixa(o.due_date) : "—" },
             { clave: "avance", titulo: "Avance", alinear: "right", valor: o => obraProgressAixa(o), celda: o => `${obraProgressAixa(o)}%` },
             { clave: "etapa", titulo: "Etapa", valor: o => etapaActual(o)?.texto || "", celda: o => { const et = etapaActual(o); return !et ? (obraProgressAixa(o) === 100 ? "Completada" : "—") : et.tipo === "sinEmpezar" ? <span style={{ color:"#94A3B8" }}>Sin empezar</span> : et.tipo === "bloqueada" ? <span style={{ color:"#DC2626" }}>Bloqueada: {et.texto}</span> : et.texto; } },
-            { clave: "demora", titulo: "Demora / riesgo", valor: o => (riesgos[o.obra_id] ? 1000 : 0) + (isDelayedAixa(o) ? daysDelayedAixa(o) : 0), celda: o => <span style={{ color:"#DC2626", fontWeight:600 }}>{isDelayedAixa(o) ? `${daysDelayedAixa(o)}d demora` : ""}{isDelayedAixa(o) && riesgos[o.obra_id] ? " · " : ""}{riesgos[o.obra_id] ? "En riesgo" : ""}</span> },
+            { clave: "demora", titulo: "Demora / riesgo", valor: o => (riesgoDe(o) ? 1000 : 0) + (isDelayedAixa(o) ? daysDelayedAixa(o) : 0), celda: o => <span style={{ color:"#DC2626", fontWeight:600 }}>{isDelayedAixa(o) ? `${daysDelayedAixa(o)}d demora` : ""}{isDelayedAixa(o) && riesgoDe(o) ? " · " : ""}{riesgoDe(o) ? "En riesgo" : ""}</span> },
           ]} />
       ) : (
         <div className="grid-tarjetas" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(300px, 1fr))", gap:14 }}>
-          {filtered.map((o, idx) => {
+          {gruposTandas.map(({ p, tandas }, idx) => (
+            <div key={p.id} className="obra-card" style={{ background:"#ffffff", border:`1px solid ${tandas.some(isDelayedAixa)?"#FECACA":"#E8ECF0"}`, borderRadius:14, padding:18, animation:`fadeUp 0.35s ease ${idx*0.04}s both` }}>
+              <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:8 }}>
+                <div style={{ minWidth:0 }}>
+                  <div style={{ fontFamily:"'Sora', sans-serif", fontSize:15, fontWeight:700, color:"#1A2B4A", textTransform:"uppercase", marginBottom:3 }}>{p.nombre}</div>
+                  <div style={{ fontSize:12, color:"#94A3B8", marginBottom:10 }}>{[p.orden_trabajo && `OT ${p.orden_trabajo}`, p.lugar].filter(Boolean).join(" · ") || "Sin dirección"}</div>
+                </div>
+                {canManageStations && <button onClick={() => setModalTanda({ proyecto: p })} title="Agregar una tanda de producción (por ejemplo: Muebles especiales)"
+                  style={{ padding:"5px 10px", fontSize:12, fontWeight:600, border:"1px dashed #CBD5E1", borderRadius:7, background:"#ffffff", color:"#2563EB", cursor:"pointer", whiteSpace:"nowrap", fontFamily:"'Inter', sans-serif" }}>+ Tanda</button>}
+              </div>
+              {tandas.map(o => {
+                const pct = obraProgressAixa(o), del = isDelayedAixa(o), et = etapaActual(o), ms = mueblesDeTanda(o);
+                const pend = ms.filter(m => m.medidas_pendientes).length, riesgo = riesgoDe(o), e = entregaDeTanda(o, activas);
+                return (
+                  <div key={o.id} onClick={() => { setSelectedObra(o.id); setSection("overview"); }} title={`Abrir la tanda "${o.tanda}"`}
+                    style={{ border:`1px solid ${del ? "#FECACA" : "#E2E8F0"}`, borderRadius:10, padding:"10px 12px", marginTop:8, cursor:"pointer", background:"#FAFBFC" }}>
+                    <div style={{ display:"flex", justifyContent:"space-between", gap:8, alignItems:"baseline" }}>
+                      <span style={{ fontSize:13, fontWeight:700, color:"#1A2B4A" }}>{o.tanda}</span>
+                      <span style={{ fontSize:12, fontWeight:700, color: pct === 100 ? "#059669" : del ? "#DC2626" : "#D97706" }}>{pct}%</span>
+                    </div>
+                    <div style={{ height:4, background:"#E8ECF0", borderRadius:99, margin:"6px 0" }}><div style={{ height:4, borderRadius:99, width:`${pct}%`, background: pct === 100 ? "#059669" : del ? "#DC2626" : "#D97706" }} /></div>
+                    <div style={{ display:"flex", gap:8, flexWrap:"wrap", fontSize:11, color:"#64748B" }}>
+                      {et && <span style={{ color: et.tipo === "bloqueada" ? "#DC2626" : "#475569", fontWeight:600 }}>{et.tipo === "sinEmpezar" ? "Sin empezar" : `${et.tipo === "bloqueada" ? "Bloqueada: " : et.tipo === "sigue" ? "Próxima: " : "En: "}${et.texto}`}</span>}
+                      <span><Icono n="paquete" /> {ms.length} mueble{ms.length !== 1 ? "s" : ""}</span>
+                      {pend > 0 && <span style={{ color:"#C2410C", fontWeight:600 }}><Icono n="regla" /> {pend} sin medidas</span>}
+                      {e && <span><Icono n="calendario" /> {e.etiqueta || "Entrega"} {fmtDateAixa(e.fecha)}</span>}
+                      {del && <span style={{ color:"#DC2626", fontWeight:700 }}>{daysDelayedAixa(o)}d demora</span>}
+                    </div>
+                    {riesgo && <div title={riesgo.texto} style={{ marginTop:4, fontSize:11, color:"#B91C1C", fontWeight:600 }}><Icono n="alerta" /> Entrega en riesgo: {riesgo.texto}</div>}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+          {filtered.filter(o => !o.tanda).map((o, idx) => {
             const pct = obraProgressAixa(o);
             const del = isDelayedAixa(o);
             const barColor = pct === 100 ? "#059669" : del ? "#DC2626" : "#D97706";
@@ -552,9 +761,9 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null
                   const c = { activa: ["#FFFBEB", "#B45309", "En: "], bloqueada: ["#FEF2F2", "#DC2626", "Bloqueada en: "], sigue: ["#F8FAFC", "#475569", "Próxima: "], sinEmpezar: ["#F8FAFC", "#94A3B8", "Sin empezar"] }[et.tipo];
                   return <div style={{ display:"inline-block", maxWidth:"100%", marginBottom:10, padding:"3px 9px", borderRadius:6, background:c[0], color:c[1], fontSize:12, fontWeight:600, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{c[2]}{et.tipo === "sinEmpezar" ? "" : et.texto}</div>;
                 })()}
-                {riesgos[o.obra_id] && (
-                  <div title={riesgos[o.obra_id].texto} style={{ marginBottom:8, fontSize:12, color:"#B91C1C", fontWeight:600, lineHeight:1.4 }}>
-                    <Icono n="alerta" /> Entrega en riesgo: {riesgos[o.obra_id].texto}
+                {riesgoDe(o) && (
+                  <div title={riesgoDe(o).texto} style={{ marginBottom:8, fontSize:12, color:"#B91C1C", fontWeight:600, lineHeight:1.4 }}>
+                    <Icono n="alerta" /> Entrega en riesgo: {riesgoDe(o).texto}
                   </div>
                 )}
                 <div style={{ height:4, background:"#E8ECF0", borderRadius:99, marginBottom:10 }}>
@@ -578,8 +787,8 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null
       {showObraModal && editingObra && (() => {
         const o = aixaObras.find(x => x.id === editingObra);
         if (!o) return null;
-        const vinculada = existentes.has(o.obra_id);
-        return <ModalSimple title={vinculada ? `Editar — ${o.name}` : "Editar Obra"} onClose={() => { setShowObraModal(false); setEditingObra(null); }}
+        const vinculada = existentes.has(o.obra_id) || !!o.tanda;
+        return <ModalSimple title={vinculada ? `Editar — ${titulo(o)}` : "Editar Obra"} onClose={() => { setShowObraModal(false); setEditingObra(null); }}
           onSave={saveObra}
           fields={[
             ...(vinculada ? [] : [
@@ -592,8 +801,10 @@ export function AvanceModule({ sesion, entregas = [], riesgos = {}, abrir = null
           ]} />;
       })()}
 
+      {modalTanda && <ModalSimple title={modalTanda.proyecto ? `Nueva tanda — ${modalTanda.proyecto.nombre}` : "Renombrar tanda"} onClose={() => setModalTanda(null)} onSave={guardarTanda}
+        fields={[{ key:"nombre", label:"Nombre de la tanda (ej: Muebles estándar, Muebles especiales)", type:"text", required:true, initial: modalTanda.tanda?.tanda || "" }]} />}
       {showElegirEntrega && <ModalElegirEntrega titulo="Vincular una entrega a Avance de Producción"
-        entregas={activas.filter(e => !aixaObrasTodas.some(a => a.obra_id === e.id))}
+        entregas={activas.filter(e => !aixaObrasTodas.some(a => a.obra_id === e.id || (a.tanda && a.obra_id === e.proyecto_id)))}
         onClose={() => setShowElegirEntrega(false)} onElegir={agregarEntrega} />}
     </div>
   );

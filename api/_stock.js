@@ -6,6 +6,7 @@
 //    entrega se marca entregada, lo reservado se descuenta del stock (movimiento de salida).
 // Variables en Vercel: STOCK_SUPABASE_URL y STOCK_SUPABASE_SERVICE_KEY. Sin ellas, todo esto se saltea.
 import { createClient } from "@supabase/supabase-js";
+import { tandaEntregada } from "../src/lib/tandas.js";
 
 const STOCK_URL = (process.env.STOCK_SUPABASE_URL || "").trim();
 const STOCK_KEY = (process.env.STOCK_SUPABASE_SERVICE_KEY || "").trim();
@@ -188,12 +189,14 @@ export function decidir(material, productos, disponibles) {
 
 // ─── Conciliación MaderoGest → StockScanner ───────────────────────────────────
 export async function conciliar(db, st) {
-  const [{ data: listas, error: e1 }, { data: entregas, error: e2 }, { data: proyectos, error: e3 }] = await Promise.all([
+  const [{ data: listas, error: e1 }, { data: entregas, error: e2 }, { data: proyectos, error: e3 }, { data: tandas, error: e4 }] = await Promise.all([
     db.from("materiales").select("id, obra_id, obra_nombre, items"),
     db.from("obras").select("id, nombre, estado, archivada, proyecto_id"),
     db.from("proyectos").select("id, nombre, orden_trabajo, archivada"),
+    db.from("avance_obras").select("id, obra_id, tanda, muebles").not("tanda", "is", null),
   ]);
-  if (e1 || e2 || e3) throw new Error((e1 || e2 || e3).message);
+  if (e1 || e2 || e3 || e4) throw new Error((e1 || e2 || e3 || e4).message);
+  const tandaPorId = new Map((tandas || []).map(t => [String(t.id), t]));
   const entregaPorId = new Map(entregas.map(e => [e.id, e]));
   const proyectoPorId = new Map(proyectos.map(p => [p.id, p]));
   const deseadas = [], vivas = [], terminadas = [];
@@ -201,13 +204,16 @@ export async function conciliar(db, st) {
     const listaId = String(l.id);
     vivas.push(listaId);
     const e = l.obra_id ? entregaPorId.get(l.obra_id) : null;
-    // Lista general de la obra: se descuenta con la primera entrega de la obra que se marca entregada
-    const general = !e && l.obra_id ? proyectoPorId.get(l.obra_id) : null;
-    const terminada = general ? entregas.some(x => x.proyecto_id === general.id && x.estado === "terminado") : e?.estado === "terminado";
+    // Lista general de la obra: se descuenta con la primera entrega de la obra que se marca entregada.
+    // Lista de una tanda de producción: con la primera de sus entregas que se marca entregada.
+    const tanda = !e && l.obra_id ? tandaPorId.get(String(l.obra_id)) : null;
+    const general = !e && !tanda && l.obra_id ? proyectoPorId.get(l.obra_id) : null;
+    const obra = general || (tanda ? proyectoPorId.get(tanda.obra_id) : null);
+    const terminada = tanda ? tandaEntregada(tanda, entregas) : general ? entregas.some(x => x.proyecto_id === general.id && x.estado === "terminado") : e?.estado === "terminado";
     if (terminada) terminadas.push(listaId);
-    if ((general ? general.archivada : e?.archivada) && !terminada) continue;     // archivada sin entregar: se libera lo reservado
-    const ot = general ? general.orden_trabajo : e ? proyectoPorId.get(e.proyecto_id)?.orden_trabajo : null;
-    const obraNombre = `${general ? `${general.nombre} (general)` : e?.nombre || l.obra_nombre || "Obra"}${ot ? ` (OT ${ot})` : ""}`;
+    if ((obra ? obra.archivada : e?.archivada) && !terminada) continue;     // archivada sin entregar: se libera lo reservado
+    const ot = obra ? obra.orden_trabajo : e ? proyectoPorId.get(e.proyecto_id)?.orden_trabajo : null;
+    const obraNombre = `${tanda ? `${obra?.nombre || l.obra_nombre} (${tanda.tanda})` : general ? `${general.nombre} (general)` : e?.nombre || l.obra_nombre || "Obra"}${ot ? ` (OT ${ot})` : ""}`;
     for (const it of l.items || []) {
       const ref = it.stock_ref;
       if (it.estado !== "stock" || !ref?.codigo) continue;

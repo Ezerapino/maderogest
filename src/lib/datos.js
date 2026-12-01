@@ -4,6 +4,7 @@ import { avisar } from "./avisos.js";
 import { uid } from "./formato.js";
 import { extArchivo } from "./materiales.js";
 import { mkStations } from "./produccion.js";
+import { TANDA_INICIAL } from "./tandas.js";
 
 // ─── SUPABASE CONFIG ──────────────────────────────────────────────────────────
 // MaderoGest Supabase (Entregas)
@@ -63,7 +64,7 @@ export async function sbFetch(path, options = {}) {
 
 // ─── AVANCE API (same Supabase, table: avance_obras) ──────────────────────────
 // Solo lo necesario para calcular el riesgo de las entregas
-export async function getProduccionResumen() { return sbFetch("avance_obras?select=obra_id,stations"); }
+export async function getProduccionResumen() { return sbFetch("avance_obras?select=id,obra_id,name,stations,tanda,muebles"); }
 export async function getAixaObras() { return sbFetch("avance_obras?select=*&order=created_at.desc"); }
 export async function insertAixaObra(obra) { return sbFetch("avance_obras", { method: "POST", body: JSON.stringify(obra) }); }
 export async function deleteAixaObraApi(id) { return sbFetch(`avance_obras?id=eq.${id}`, { method: "DELETE" }); }
@@ -114,8 +115,32 @@ export function vinculoEntregas(entregas = []) {
   };
 }
 
-// Registros que acompañan a cada entrega nueva en Materiales y Avance de Producción
+// Si la obra se produce por tandas (obras nuevas): sus entregas no tienen tarjeta propia en Producción ni lista en Materiales
+export async function obraPorTandas(proyectoId) {
+  if (!proyectoId) return false;
+  return ((await sbFetch(`avance_obras?obra_id=eq.${encodeURIComponent(proyectoId)}&tanda=not.is.null&select=id&limit=1`)) || []).length > 0;
+}
+
+// Tanda de producción nueva de una obra, con su lista en Materiales
+export async function crearTanda(proyecto, nombre, sesion = null) {
+  const tanda = nombre.trim();
+  const [t] = await insertAixaObra({ obra_id: proyecto.id, tanda, name: proyecto.nombre, client: proyecto.lugar || "", start_date: null, due_date: null, description: "", stations: mkStations(), muebles: [],
+    history: sesion ? [{ user: sesion.nombre, role: sesion.rol, action: `Tanda creada: "${tanda}"`, time: new Date().toISOString() }] : [], clarifications: [] });
+  try { await insertMaterial({ obra_id: t.id, obra_nombre: `${proyecto.nombre} · ${tanda}`, obra_lugar: proyecto.lugar || "", items: [], notas: "" }); }
+  catch (err) { console.error("Error creando la lista de materiales de la tanda:", err); }
+  return t;
+}
+// Borra una tanda con su lista de materiales (y los archivos de esos materiales)
+export async function eliminarTanda(id) {
+  await eliminarListasMateriales(id);
+  await deleteAixaObraApi(id);
+}
+
+// Registros que acompañan a cada entrega nueva en Materiales y Avance de Producción.
+// En las obras por tandas la entrega solo existe en Entregas (y en Avance de Obra, que se carga a mano).
 export async function crearRegistrosEntrega(e) {
+  try { if (await obraPorTandas(e.proyecto_id)) return; }
+  catch (err) { console.error("No se pudo ver si la obra va por tandas:", err); }
   try { await insertMaterial({ obra_id: e.id, obra_nombre: e.nombre, obra_lugar: e.lugar, items: [], notas: "" }); }
   catch (err) { console.error("Error creando la lista de materiales de la entrega:", err); }
   try { await insertAixaObra({ obra_id: e.id, name: e.nombre, client: e.lugar, start_date: null, due_date: e.fecha || null, description: e.notas || "", stations: mkStations(), history: [], clarifications: [] }); }
@@ -147,8 +172,12 @@ export async function renombrarObra(proyectoId, { nombre, lugar, orden_trabajo }
     await sincronizarEntrega(upd);
   }
   await sbFetch(`obras_aceptadas?proyecto_id=eq.${proyectoId}`, { method: "PATCH", body: JSON.stringify({ nombre: obra.nombre, updated_at: new Date().toISOString() }) });
-  // Materiales generales de la obra
+  // Materiales generales de la obra y tandas de producción (con sus listas de materiales)
   await sbFetch(`materiales?obra_id=eq.${proyectoId}`, { method: "PATCH", body: JSON.stringify({ obra_nombre: obra.nombre, obra_lugar: obra.lugar }) });
+  for (const t of (await sbFetch(`avance_obras?obra_id=eq.${proyectoId}&tanda=not.is.null&select=id,tanda`)) || []) {
+    await sbFetch(`avance_obras?id=eq.${t.id}`, { method: "PATCH", body: JSON.stringify({ name: obra.nombre, client: obra.lugar }) });
+    await sbFetch(`materiales?obra_id=eq.${t.id}`, { method: "PATCH", body: JSON.stringify({ obra_nombre: `${obra.nombre} · ${t.tanda}`, obra_lugar: obra.lugar }) });
+  }
   return obra;
 }
 
@@ -166,7 +195,9 @@ export async function crearObraConEntrega({ nombre, lugar, orden_trabajo, entreg
   };
   await upsertObra(e);
   await agregarHistorial({ obra_id: e.id, obra_nombre: e.nombre, usuario_id: sesion.id, usuario_nombre: sesion.nombre, accion: "creó", detalle: "Obra creada" });
-  await crearRegistrosEntrega(e);
+  // Las obras nuevas se producen por tandas: arranca con una, "Obra completa" (se renombra o se agregan más en Producción)
+  try { await crearTanda(proyecto, TANDA_INICIAL, sesion); }
+  catch (err) { console.error("Error creando la tanda de producción:", err); avisar("La obra se guardó, pero no se pudo crear en Avance de Producción.", { tipo: "error" }); }
   return { proyecto, entrega: e };
 }
 
@@ -221,6 +252,7 @@ export async function eliminarListasMateriales(obraId) {
 export async function eliminarObraDefinitiva(proyectoId, entregaIds) {
   for (const id of entregaIds) await eliminarEntregaDefinitiva(id);
   await eliminarListasMateriales(proyectoId);
+  for (const t of (await sbFetch(`avance_obras?obra_id=eq.${proyectoId}&select=id`)) || []) await eliminarTanda(t.id);
   for (const a of (await sbFetch(`obras_aceptadas?proyecto_id=eq.${proyectoId}`)) || []) {
     await borrarArchivos(a.archivos);
     await deleteObraAceptadaById(a.id);

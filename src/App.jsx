@@ -77,6 +77,7 @@ function Aplicacion() {
 
   const [matAlertCount, setMatAlertCount] = useState(0);
   const [riesgos, setRiesgos] = useState({});   // { idEntrega: { texto, motivos } } entregas en riesgo
+  const [tandas, setTandas] = useState([]);     // tandas de producción de las obras nuevas (muebles asignados a cada entrega)
   // Al entrar y al cambiar de pestaña: contador de alertas de materiales y entregas en riesgo
   useEffect(() => {
     if (!sesion) return;
@@ -86,8 +87,9 @@ function Aplicacion() {
       if (!vigente) return;
       const obrasArchivadas = new Set(proyectos.filter(p => p.archivada).map(p => p.id));
       const listas = (ls || []).filter(l => !archivadas.has(l.obra_id) && !obrasArchivadas.has(l.obra_id));
-      if (sesion.rol !== "arquitecto" && sesion.rol !== "finanzas") setMatAlertCount(alertasMateriales(listas, activas, proyectos).length);
+      if (sesion.rol !== "arquitecto" && sesion.rol !== "finanzas") setMatAlertCount(alertasMateriales(listas, activas, proyectos, (prod || []).filter(t => t.tanda)).length);
       setRiesgos(riesgosDeEntregas(activas, prod || [], listas, diasRestantes));
+      setTandas((prod || []).filter(t => t.tanda && !obrasArchivadas.has(t.obra_id)));
     }).catch(() => {});
     return () => { vigente = false; };
   }, [sesion, obras, proyectos, ruta.pestana]);
@@ -211,11 +213,11 @@ function Aplicacion() {
 
       {/* MAIN CONTENT */}
       <main className="app-main" style={{ maxWidth:1200, margin:"0 auto", padding:"28px 24px 100px" }}>
-        {activeTab === "entregas" && <EntregasModule sesion={sesion} riesgos={riesgos} obras={obras} proyectos={proyectos} recargarObras={recargarObras} />}
+        {activeTab === "entregas" && <EntregasModule sesion={sesion} riesgos={riesgos} obras={obras} proyectos={proyectos} tandas={tandas} recargarObras={recargarObras} />}
         {activeTab === "aceptadas" && <ObrasAceptadasModule sesion={sesion} proyectos={proyectos} recargarObras={recargarObras} />}
-        {activeTab === "avance" && canSeeAvanceProduccion && <AvanceModule sesion={sesion} entregas={obras} riesgos={riesgos} abrir={abrirProduccion} />}
+        {activeTab === "avance" && canSeeAvanceProduccion && <AvanceModule sesion={sesion} entregas={obras} proyectos={proyectos} riesgos={riesgos} abrir={abrirProduccion} />}
         {activeTab === "avance_obra" && canSeeAvanceObra && <AvanceObraModule sesion={sesion} entregas={obras} />}
-        {activeTab === "materiales" && canSeeMateriales && <MaterialesModule sesion={sesion} entregas={obras} proyectos={proyectos} />}
+        {activeTab === "materiales" && canSeeMateriales && <MaterialesModule sesion={sesion} entregas={obras} proyectos={proyectos} tandas={tandas} />}
         {activeTab === "mantenimiento" && canSeeMantenimiento && <MantenimientoModule sesion={sesion} />}
         {activeTab === "historial" && canSeeHistorial && <HistorialModule />}
       </main>

@@ -1,6 +1,7 @@
 // Materiales: estados, resúmenes y alertas
 import { diasHastaFecha } from "./formato.js";
 import { proximasPorObra } from "./riesgo.js";
+import { entregaDeTanda, tandaEntregada } from "./tandas.js";
 
 export const MATERIAL_ESTADOS = [
   { id: "pendiente", label: "Falta pedir",   color: "#DC2626" },
@@ -39,23 +40,28 @@ export function esListaGeneral(lista, proyectos = [], obras = []) {
 }
 // Entrega de Entregas asociada a una lista de materiales: por id, o por nombre si se creó por separado.
 // Para la lista general de una obra: su próxima entrega pendiente (con esa fecha avisa).
-export function entregaDeLista(lista, obras = [], proyectos = []) {
+// Para la lista de una tanda de producción: la entrega con la que va la tanda (ver entregaDeTanda).
+export function entregaDeLista(lista, obras = [], proyectos = [], tandas = []) {
   const propia = obras.find(o => o.id === lista.obra_id);
   if (propia) return propia;
+  const tanda = tandas.find(t => t.id === lista.obra_id);
+  if (tanda) return entregaDeTanda(tanda, obras);
   if (esListaGeneral(lista, proyectos, obras)) return proximasPorObra(obras).get(lista.obra_id) || null;
   return obras.find(o => normNombreObra(o.nombre) === normNombreObra(lista.obra_nombre)) || null;
 }
 // Si lo reservado en el pañol para la lista ya se descontó: su entrega está entregada; la lista general,
 // cuando se entregó cualquier entrega de la obra
-export function listaEntregada(lista, entregas = []) {
+export function listaEntregada(lista, entregas = [], tandas = []) {
   const propia = entregas.find(o => o.id === lista.obra_id);
   if (propia) return propia.estado === "terminado";
+  const tanda = tandas.find(t => t.id === lista.obra_id);
+  if (tanda) return tandaEntregada(tanda, entregas);
   return entregas.some(o => o.proyecto_id === lista.obra_id && o.estado === "terminado");
 }
 // Obras con entrega en ≤ DIAS_ALERTA_MAT días (o vencida) a las que les falta algún material
-export function alertasMateriales(listas = [], obras = [], proyectos = []) {
+export function alertasMateriales(listas = [], obras = [], proyectos = [], tandas = []) {
   return listas.map(l => {
-    const entrega = entregaDeLista(l, obras, proyectos);
+    const entrega = entregaDeLista(l, obras, proyectos, tandas);
     if (!entrega || entrega.estado === "terminado" || !entrega.fecha) return null;
     const dias = diasHastaFecha(entrega.fecha);
     const r = resumenMateriales(l.items || []);

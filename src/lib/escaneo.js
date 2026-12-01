@@ -53,7 +53,7 @@ export async function registrarEscaneo(codigo, cuando, sesion) {
     const stations = o.stations || [];
     const s = stations.find((x, i) => codigoDeEstacion(x, i) === p.idx);
     if (!s) throw new ErrorEscaneo(`Esta etiqueta es de una estación que ya no existe en la obra "${o.name}".`);
-    const base = { obraId: o.id, obraNombre: o.name, estacion: s.name, accion: p.accion, hora };
+    const base = { obraId: o.id, obraNombre: o.tanda ? `${o.name} · ${o.tanda}` : o.name, estacion: s.name, accion: p.accion, hora };
     if (p.accion === "I") {
       if (s.status === "done") { r = { ...base, tipo: "aviso", cambio: false, detalle: "Esta estación ya estaba terminada. No se cambió nada." }; return null; }
       if (s.status === "active" && s.start_time) { r = { ...base, tipo: "aviso", cambio: false, detalle: `Ya estaba iniciada el ${fmtDateAixa(s.start_date)} a las ${s.start_time}. No se cambió nada.` }; return null; }
@@ -131,11 +131,12 @@ function svgCodigo(texto) {
 // "Listo para entregar" no lleva etiqueta: se completa sola al terminar "Armado y embalado"
 export const llevaEtiqueta = s => sinAcentos(s?.name || "").trim() !== "listo para entregar";
 
-// Número de OT de la obra (está en la obra que agrupa las entregas)
+// Número de OT de la obra (está en la obra que agrupa las entregas; las tandas ya tienen el id de la obra)
 async function leerOT(obra) {
   try {
-    const [e] = obra.obra_id ? await sbFetch(`obras?id=eq.${encodeURIComponent(obra.obra_id)}&select=proyecto_id`) : [];
-    const [p] = e?.proyecto_id ? await sbFetch(`proyectos?id=eq.${encodeURIComponent(e.proyecto_id)}&select=orden_trabajo`) : [];
+    const [e] = obra.obra_id && !obra.tanda ? await sbFetch(`obras?id=eq.${encodeURIComponent(obra.obra_id)}&select=proyecto_id`) : [];
+    const proyectoId = obra.tanda ? obra.obra_id : e?.proyecto_id;
+    const [p] = proyectoId ? await sbFetch(`proyectos?id=eq.${encodeURIComponent(proyectoId)}&select=orden_trabajo`) : [];
     return p?.orden_trabajo || "";
   } catch (err) { console.error("No se pudo leer la OT para las etiquetas:", err); return ""; }
 }

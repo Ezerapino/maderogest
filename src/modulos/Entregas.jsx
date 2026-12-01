@@ -4,6 +4,7 @@ import { avisar, confirmar } from "../lib/avisos.js";
 import { agregarHistorial, crearObraConEntrega, crearRegistrosEntrega, eliminarEntregaDefinitiva, eliminarObraDefinitiva, enviarAvisoAhora, getAgregados, insertAgregado, nombreEntrega, patchEntregas, patchProyecto, renombrarObra, sincronizarEntrega, upsertObra } from "../lib/datos.js";
 import { buscarParecidos, diasRestantes, formatDate, getStatus, uid } from "../lib/formato.js";
 import { generarPDF } from "../lib/pdf.js";
+import { mueblesDeEntrega } from "../lib/tandas.js";
 import { imprimirTableroGeneral } from "../lib/tablero.js";
 import { ESTADO_LABELS, PRIORIDAD_ESTADO, SC_ENTREGA, STATUS_META, estadoEntrega, normalizarMuebles } from "../lib/produccion.js";
 import { linkFicha, navegar, useRuta, volver } from "../lib/rutas.js";
@@ -15,7 +16,7 @@ import { ModalInformeIA } from "./Produccion.jsx";
 import { CerrarConAtras } from "../lib/atras.js";
 import { Icono } from "../components/Icono.jsx";
 
-export function EntregasModule({ sesion, obras, proyectos, recargarObras, riesgos = {} }) {
+export function EntregasModule({ sesion, obras, proyectos, tandas = [], recargarObras, riesgos = {} }) {
   const [enviandoAviso, setEnviandoAviso] = useState(false);
   const [filter, setFilter] = useState("todas");
   const [search, setSearch] = useState("");
@@ -300,7 +301,8 @@ export function EntregasModule({ sesion, obras, proyectos, recargarObras, riesgo
                   {visibles.map(e => {
                     const est = estadoEntrega(e);
                     const sc = SC_ENTREGA[est.status];
-                    const muebles = normalizarMuebles(e.muebles || []);
+                    // Los cargados en la entrega y los de las tandas de producción asignados a ella
+                    const muebles = mueblesDeEntrega(e, tandas);
                     return (
                       <div key={e.id} onClick={() => setDetalleId(e.id)}
                         style={{ border:`1px solid ${est.status === "ok" || est.status === "done" ? "#E2E8F0" : sc.border}`, background:"#FAFBFC", borderRadius:10, padding:"9px 11px", cursor:"pointer" }}>
@@ -327,7 +329,7 @@ export function EntregasModule({ sesion, obras, proyectos, recargarObras, riesgo
                         )}
                         <div onClick={ev => ev.stopPropagation()} style={{ display:"flex", gap:5, marginTop:8 }}>
                           <button onClick={() => setModal({ modo:"editar-entrega", proyecto:p, entrega:e })} style={btnSm}>Editar</button>
-                          <button onClick={() => generarPDF(e)} style={btnSm}>PDF</button>
+                          <button onClick={() => generarPDF({ ...e, muebles: mueblesDeEntrega(e, tandas) })} style={btnSm}>PDF</button>
                           {e.estado !== "terminado" && <button onClick={() => setEntregando(e)} style={{ ...btnSm, background:"#ECFDF5", border:"1px solid #A7F3D0", color:"#059669" }}>Entregar</button>}
                           {puedeArchivar && <button title="Archivar entrega" onClick={() => archivarEntrega(e)} style={{ ...btnSm, flex:"0 0 auto", padding:"6px 9px", background:"#FEF2F2", border:"1px solid #FECACA", color:"#DC2626" }}><Icono n="archivo" /></button>}
                         </div>
@@ -356,7 +358,7 @@ export function EntregasModule({ sesion, obras, proyectos, recargarObras, riesgo
 
       {modal && <ModalObraEntrega {...modal} proyectos={proyectos} guardando={guardando} onClose={() => setModal(null)} onSave={guardar} />}
 
-      {detalle && <DetalleObraEntrega obra={detalle} sesion={sesion} rol={sesion.rol}
+      {detalle && <DetalleObraEntrega obra={detalle} muebles={mueblesDeEntrega(detalle, tandas)} sesion={sesion} rol={sesion.rol}
         onClose={() => setDetalleId(null)}
         onEdit={() => { setModal({ modo:"editar-entrega", proyecto: proyectoDe(detalle), entrega: detalle }); setDetalleId(null); }}
         onDelete={() => archivarEntrega(detalle)} onEntregada={() => setEntregando(detalle)} />}
@@ -472,7 +474,8 @@ function ModalObraEntrega({ modo, proyecto, entrega, etiquetaSugerida = "", proy
               </select>
             </div>
             <div style={{ marginBottom:16 }}>
-              <label style={{ ...label, marginBottom:10 }}>Muebles de esta entrega</label>
+              <label style={{ ...label, marginBottom:4 }}>Muebles de esta entrega</label>
+              <div style={{ fontSize:11, color:"#94A3B8", marginBottom:10 }}>Los que no pasan por producción o no van por tandas. Los muebles de las tandas se cargan y asignan en Avance de Producción, y se suman solos a la entrega.</div>
               <div style={{ display:"flex", gap:8, marginBottom:8 }}>
                 <input value={muebleInput} placeholder="Nombre del mueble" onChange={e => setMuebleInput(e.target.value)}
                   onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addMueble(); }}} style={{ ...modalInp, flex:1 }} />
@@ -594,7 +597,7 @@ function ArchivoObras({ obras, proyectos, sesion, onClose, onCambio }) {
 }
 
 // ─── DETALLE OBRA (Entregas) ──────────────────────────────────────────────────
-function DetalleObraEntrega({ obra, onClose, onEdit, onDelete, onEntregada, rol, sesion }) {
+function DetalleObraEntrega({ obra, muebles = normalizarMuebles(obra.muebles || []), onClose, onEdit, onDelete, onEntregada, rol, sesion }) {
   const dias = obra.fecha ? diasRestantes(obra.fecha) : null;
   const status = obra.fecha ? getStatus(dias, obra.estado) : (obra.estado === "terminado" ? "done" : "ok");
   const sc = { urgent:{bg:"#FEF2F2",text:"#DC2626",border:"#FECACA",label:"Urgente"}, vencida:{bg:"#FEF2F2",text:"#DC2626",border:"#FECACA",label:"Vencida"}, warning:{bg:"#FFFBEB",text:"#D97706",border:"#FDE68A",label:"Próxima"}, ok:{bg:"#ECFDF5",text:"#059669",border:"#A7F3D0",label:"A tiempo"}, done:{bg:"#F8FAFC",text:"#64748B",border:"#E2E8F0",label:"Entregada"} }[status] || {bg:"#ECFDF5",text:"#059669",border:"#A7F3D0",label:"OK"};
@@ -635,7 +638,7 @@ function DetalleObraEntrega({ obra, onClose, onEdit, onDelete, onEntregada, rol,
         </div>
         <div style={{ padding:"20px 24px 36px" }}>
           <div className="grid-form" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:20 }}>
-            {[{ label:"Lugar", val: obra.lugar }, { label:"Inicio", val: obra.fecha_inicio ? formatDate(obra.fecha_inicio) : "—" }, { label:"Entrega", val: obra.fecha ? formatDate(obra.fecha) : "Sin fecha" }, { label:"Estado", val: ESTADO_LABELS[obra.estado] }, { label:"Muebles", val: `${normalizarMuebles(obra.muebles||[]).reduce((a,m)=>a+(m.cantidad||1),0)} unidades` }].map(d => (
+            {[{ label:"Lugar", val: obra.lugar }, { label:"Inicio", val: obra.fecha_inicio ? formatDate(obra.fecha_inicio) : "—" }, { label:"Entrega", val: obra.fecha ? formatDate(obra.fecha) : "Sin fecha" }, { label:"Estado", val: ESTADO_LABELS[obra.estado] }, { label:"Muebles", val: `${muebles.reduce((a,m)=>a+(m.cantidad||1),0)} unidades` }].map(d => (
               <div key={d.label} style={{ background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:10, padding:"12px 14px" }}>
                 <div style={{ fontSize:11, color:"#94A3B8", fontWeight:600, marginBottom:4 }}>{d.label.toUpperCase()}</div>
                 <div style={{ fontSize:13, color:"#1A2B4A", fontWeight:500 }}>{d.val}</div>
@@ -653,11 +656,14 @@ function DetalleObraEntrega({ obra, onClose, onEdit, onDelete, onEntregada, rol,
           {/* Muebles */}
           <div style={{ marginBottom:24 }}>
             <span style={{ fontSize:12, fontWeight:600, color:"#475569" }}>MUEBLES</span>
-            {(obra.muebles||[]).length === 0 ? <div style={{ color:"#94A3B8", fontSize:13, marginTop:8 }}>Sin muebles</div>
+            {muebles.length === 0 ? <div style={{ color:"#94A3B8", fontSize:13, marginTop:8 }}>Sin muebles</div>
               : <div style={{ border:"1px solid #E2E8F0", borderRadius:10, overflow:"hidden", marginTop:8 }}>
-                {normalizarMuebles(obra.muebles).map((m, i) => (
-                  <div key={i} style={{ display:"flex", alignItems:"center", padding:"11px 14px", borderBottom: i < obra.muebles.length-1 ? "1px solid #F1F5F9" : "none" }}>
-                    <span style={{ flex:1, fontSize:14, color:"#1A2B4A" }}>{m.nombre}</span>
+                {muebles.map((m, i) => (
+                  <div key={i} style={{ display:"flex", alignItems:"center", gap:8, padding:"11px 14px", borderBottom: i < muebles.length-1 ? "1px solid #F1F5F9" : "none" }}>
+                    <span style={{ flex:1, fontSize:14, color:"#1A2B4A" }}>{m.nombre}
+                      {m.tanda && <span style={{ fontSize:11, color:"#64748B" }}> · tanda {m.tanda}</span>}
+                      {m.medidas_pendientes && <span style={{ fontSize:11, color:"#C2410C", fontWeight:600 }}> · medidas pendientes</span>}
+                    </span>
                     <span style={{ fontSize:13, fontWeight:700, color:"#2563EB", background:"#EFF6FF", border:"1px solid #DBEAFE", borderRadius:6, padding:"2px 10px" }}>×{m.cantidad || 1}</span>
                   </div>
                 ))}
@@ -700,7 +706,7 @@ function DetalleObraEntrega({ obra, onClose, onEdit, onDelete, onEntregada, rol,
 
           <div style={{ display:"flex", gap:8, marginTop:24, flexWrap:"wrap" }}>
             <button onClick={onEdit} style={{ padding:"9px 18px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#475569", fontSize:13, fontWeight:500, cursor:"pointer", fontFamily:"'Inter', sans-serif" }}>Editar</button>
-            <button onClick={() => generarPDF(obra)} style={{ padding:"9px 18px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#475569", fontSize:13, fontWeight:500, cursor:"pointer", fontFamily:"'Inter', sans-serif" }}>PDF</button>
+            <button onClick={() => generarPDF({ ...obra, muebles })} style={{ padding:"9px 18px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#475569", fontSize:13, fontWeight:500, cursor:"pointer", fontFamily:"'Inter', sans-serif" }}>PDF</button>
             {obra.estado !== "terminado" && <button onClick={onEntregada} style={{ padding:"9px 18px", background:"#ECFDF5", border:"1px solid #A7F3D0", borderRadius:8, color:"#059669", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:"'Inter', sans-serif" }}>Entregada</button>}
             {(rol === "admin" || rol === "operario") && <button onClick={onDelete} style={{ padding:"9px 18px", background:"#FEF2F2", border:"1px solid #FECACA", borderRadius:8, color:"#DC2626", fontSize:13, fontWeight:500, cursor:"pointer", fontFamily:"'Inter', sans-serif" }}><Icono n="archivo" /> Archivar</button>}
           </div>

@@ -6,12 +6,14 @@ import { insertAixaObra, insertDiaAvance, insertMaterial, modificarFila, sbFetch
 import { formatDate, uid } from "../lib/formato.js";
 import { ESTADOS_MAT, MATERIAL_ESTADOS, UNIDADES, detalleFaltante, resumenMateriales } from "../lib/materiales.js";
 import { generarPDF, ofrecerInformeCierre } from "../lib/pdf.js";
-import { ESTACION_COLORES, SC_ENTREGA, cambioEstacion, camposEstacion, estadoEntrega, mkStations, normalizarMuebles, obraProgressAixa } from "../lib/produccion.js";
+import { ESTACION_COLORES, SC_ENTREGA, cambioEstacion, camposEstacion, estadoEntrega, mkStations, obraProgressAixa } from "../lib/produccion.js";
 import { ModalDiaAvance } from "./AvanceObra.jsx";
 import { ModalEtiquetas } from "../components/ModalEtiquetas.jsx";
 import { Icono } from "../components/Icono.jsx";
 import { VisorFotos } from "../components/VisorFotos.jsx";
 import { esImagenAceptada, getFileIconAceptada } from "../lib/aceptadas.js";
+import { datosDeEntrega } from "../lib/riesgo.js";
+import { entregaDeTanda, mueblesDeEntrega, mueblesDeTanda } from "../lib/tandas.js";
 
 // Cada rol edita en la ficha lo mismo que puede ver (igual que en las pestañas de siempre)
 export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolver, onModal, onEntregar }) {
@@ -93,7 +95,7 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
     const pedir = (ok, ruta) => ok && ids.length ? sbFetch(ruta).catch(e => { console.error("Ficha:", e); return []; }) : Promise.resolve([]);
     (async () => {
       const [produccion, materiales, obrasAvance, aceptadas] = await Promise.all([
-        pedir(ve.produccion, `avance_obras?obra_id=${lista}`),
+        pedir(ve.produccion, `avance_obras?obra_id=in.(${[...ids, p.id].map(id => `"${id}"`).join(",")})`),
         pedir(ve.materiales, `materiales?obra_id=in.(${[...ids, p.id].map(id => `"${id}"`).join(",")})`),
         pedir(ve.obra, `obras_avance?obra_id=${lista}`),
         sbFetch(`obras_aceptadas?proyecto_id=eq.${encodeURIComponent(p.id)}&select=id,nombre,archivos`).catch(() => []),
@@ -108,6 +110,10 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
   }, [clave, recarga]);
 
   const de = (lista, e) => (lista || []).find(x => x.obra_id === e.id);
+  // Obras nuevas: tandas de producción (con sus muebles asignados a cada entrega)
+  const tandas = (datos?.produccion || []).filter(t => t.tanda);
+  const porTandas = tandas.length > 0;
+  const datosEntrega = e => datosDeEntrega(e, { entregas, produccion: datos?.produccion || [], materiales: datos?.materiales || [] });
   const ordenadas = [...entregas].sort((a, b) => (a.fecha || "9999").localeCompare(b.fecha || "9999"));
   const pendientes = ordenadas.filter(e => e.estado !== "terminado");
   const proxima = pendientes.find(e => e.fecha);
@@ -116,9 +122,9 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
   // Totales de la obra para los números de arriba
   const tot = { pct: null, faltan: 0, items: 0, ultimoDia: null };
   if (datos) {
-    const prods = ordenadas.map(e => de(datos.produccion, e)).filter(Boolean);
+    const prods = [...ordenadas.map(e => de(datos.produccion, e)).filter(Boolean), ...tandas];
     if (prods.length) tot.pct = Math.round(prods.reduce((s, o) => s + obraProgressAixa(o), 0) / prods.length);
-    [...ordenadas, { id: p.id }].forEach(e => {
+    [...ordenadas, { id: p.id }, ...tandas].forEach(e => {
       const items = de(datos.materiales, e)?.items || [];
       const r = resumenMateriales(items);
       tot.faltan += r.faltaPedir.length + r.faltaRecibir.length;
@@ -243,10 +249,11 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
                   {ordenadas.map(e => {
                     const est = estadoEntrega(e);
                     const prod = de(datos.produccion, e);
-                    const pct = prod ? obraProgressAixa(prod) : null;
+                    const d = datosEntrega(e);
+                    const pct = d.produccion;
                     const enCurso = prod && (prod.stations || []).find(s => s.status !== "done");
-                    const mat = resumenMateriales(de(datos.materiales, e)?.items || []);
-                    const nItems = (de(datos.materiales, e)?.items || []).length;
+                    const mat = resumenMateriales(d.items);
+                    const nItems = d.items.length;
                     return (
                       <tr key={e.id} style={{ borderTop: "1px solid #F1F5F9" }}>
                         <td style={{ padding: "10px 8px", fontWeight: 600, color: "#1A2B4A" }}>{e.etiqueta || "Entrega"}</td>
@@ -286,12 +293,12 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
 
       {solapa === "entregas" && <>
         {ordenadas.map(e => {
-        const muebles = normalizarMuebles(e.muebles || []);
+        const muebles = mueblesDeEntrega(e, tandas);
         return (
           <div key={e.id} style={tarjeta}>
             {encabezadoEntrega(e, <>
               <button onClick={() => onModal({ modo: "editar-entrega", proyecto: p, entrega: e })} style={boton}>Editar</button>
-              <button onClick={() => generarPDF(e)} style={boton}>PDF</button>
+              <button onClick={() => generarPDF({ ...e, muebles })} style={boton}>PDF</button>
               {e.estado !== "terminado" && <button onClick={() => onEntregar(e)} style={{ ...boton, background: "#ECFDF5", border: "1px solid #A7F3D0", color: "#059669" }}>Entregar</button>}
             </>)}
             {e.fecha_inicio && <div style={{ fontSize: 12, color: "#64748B", marginBottom: 8 }}><Icono n="martillo" /> Inicio: {formatDate(e.fecha_inicio)}</div>}
@@ -309,8 +316,32 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
       </>}
 
       {solapa === "produccion" && (cargando || <>
-        <div style={{ fontSize: 12, color: "#64748B", marginBottom: 10 }}>Tocá una estación para cambiar su estado, el operario o las fechas.</div>
-        {ordenadas.map(e => {
+        <div style={{ fontSize: 12, color: "#64748B", marginBottom: 10 }}>Tocá una estación para cambiar su estado, el operario o las fechas.{porTandas ? " Las tandas, sus muebles y a qué entrega va cada uno se manejan en Avance de Producción." : ""}</div>
+        {tandas.map(t => {
+          const e = entregaDeTanda(t, entregas), ms = mueblesDeTanda(t), pend = ms.filter(m => m.medidas_pendientes).length;
+          return (
+            <div key={t.id} style={tarjeta}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+                <h3 style={{ ...subtitulo, margin: 0 }}>{t.tanda} <span style={{ fontWeight: 500, color: "#64748B", fontSize: 12 }}>· {obraProgressAixa(t)}% · {ms.length} mueble{ms.length !== 1 ? "s" : ""}{pend ? ` (${pend} sin medidas)` : ""}{e ? ` · va con ${e.etiqueta || "la entrega"} (${formatDate(e.fecha)})` : ""}</span></h3>
+                <button onClick={() => setEtiquetasDe({ ...t, name: `${t.name} · ${t.tanda}`, due_date: e?.fecha || null })} title="Etiquetas de 62 × 100 mm con los códigos de barras de INICIO y FIN de cada estación, para la pistola del taller" style={botonAgregar}><Icono n="imprimir" /> Etiquetas</button>
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {(t.stations || []).map((s, i) => {
+                  const c = ESTACION_COLORES[s.status] || ESTACION_COLORES.pending;
+                  return (
+                    <div key={i} onClick={() => setEditando({ tipo: "estacion", e: { etiqueta: t.tanda }, prod: t, idx: i })} title="Cambiar esta estación"
+                      style={{ flex: "1 1 150px", border: `1px solid ${c.border}`, background: c.bg, borderRadius: 10, padding: "9px 11px", cursor: "pointer" }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: "#1A2B4A" }}>{i + 1}. {s.name}</div>
+                      <div style={{ fontSize: 11, color: c.text, fontWeight: 600, marginTop: 2 }}>{c.label}</div>
+                      {(s.operario || s.end_date) && <div style={{ fontSize: 11, color: "#64748B", marginTop: 2 }}>{[s.operario, s.end_date && formatDate(s.end_date)].filter(Boolean).join(" · ")}</div>}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+        {ordenadas.filter(e => !porTandas || de(datos.produccion, e)).map(e => {
         const prod = de(datos.produccion, e);
         return (
           <div key={e.id} style={tarjeta}>
@@ -343,7 +374,19 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
           </div>
           {!(general?.items || []).length ? vacio("Sin materiales generales cargados.") : itemsMateriales(general)}
         </div>
-        {ordenadas.map(e => {
+        {tandas.map(t => {
+          const lista = (datos.materiales || []).find(m => m.obra_id === t.id);
+          return (
+            <div key={t.id} style={tarjeta}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+                <h3 style={{ ...subtitulo, margin: 0 }}>{t.tanda} <span style={{ fontWeight: 500, color: "#64748B", fontSize: 12 }}>· tanda de producción</span></h3>
+                {lista && <button disabled={ocupado} onClick={() => setEditando({ tipo: "item", lista, item: null })} style={botonAgregar}>+ Agregar material</button>}
+              </div>
+              {!lista ? vacio("Sin lista en Materiales.") : !(lista.items || []).length ? vacio("Sin materiales cargados.") : itemsMateriales(lista)}
+            </div>
+          );
+        })}
+        {ordenadas.filter(e => !porTandas || de(datos.materiales, e)).map(e => {
           const lista = de(datos.materiales, e);
           return (
             <div key={e.id} style={tarjeta}>

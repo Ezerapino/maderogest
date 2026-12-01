@@ -59,20 +59,27 @@ export async function datosDeLaObra(db, proyectoId) {
   const { data: entregas } = await db.from("obras").select("*").eq("proyecto_id", proyectoId).eq("archivada", false).order("fecha", { ascending: true });
   const ids = (entregas || []).map(e => e.id);
   const enIds = q => (ids.length ? q.in("obra_id", ids) : q.eq("obra_id", "__ninguna__"));
-  const [aceptadas, produccion, avanceObra, materiales, agregados] = await Promise.all([
+  // Producción: la tarjeta de cada entrega (obras de antes) o las tandas de la obra (obras nuevas, obra_id = id de la obra)
+  const [aceptadas, produccion, avanceObra, materiales0, agregados] = await Promise.all([
     db.from("obras_aceptadas").select("nombre, cliente, direccion, fecha_aceptacion, fecha_entrega_aprox, descripcion").eq("proyecto_id", proyectoId),
-    enIds(db.from("avance_obras").select("obra_id, start_date, due_date, description, stations, clarifications, history")),
+    db.from("avance_obras").select("id, obra_id, tanda, muebles, start_date, due_date, description, stations, clarifications, history").in("obra_id", [...ids, proyectoId]),
     enIds(db.from("obras_avance").select("id, obra_id, fecha_entrega, finalizada")),
-    enIds(db.from("materiales").select("obra_id, items, notas")),
+    db.from("materiales").select("obra_id, items, notas").in("obra_id", [...ids, proyectoId]),
     enIds(db.from("agregados").select("obra_id, articulo, cantidad, unidad, fecha")),
   ]);
+  // Listas de materiales de las tandas
+  const tandaIds = (produccion.data || []).filter(t => t.tanda).map(t => t.id);
+  const deTandas = tandaIds.length ? (await db.from("materiales").select("obra_id, items, notas").in("obra_id", tandaIds)).data || [] : [];
+  const materiales = { data: [...(materiales0.data || []), ...deTandas] };
   const avIds = (avanceObra.data || []).map(a => a.id);
   const [dias, informes] = avIds.length ? await Promise.all([
     db.from("avance_dias").select("obra_id, fecha, operarios, detalle, archivos").in("obra_id", avIds).order("fecha"),
     db.from("informes_finales").select("obra_id, datos").in("obra_id", avIds),
   ]) : [{ data: [] }, { data: [] }];
 
-  const nombreEntrega = id => (entregas || []).find(e => e.id === id)?.nombre || id;
+  const tandaDe = id => (produccion.data || []).find(t => t.tanda && t.id === id);
+  const nombreEntrega = id => (entregas || []).find(e => e.id === id)?.nombre
+    || (id === proyectoId ? "General de la obra" : tandaDe(id) ? `Tanda ${tandaDe(id).tanda}` : id);
   return {
     hoy: hoyArgentina(),
     obra: sinVacios({ nombre: proyecto.nombre, direccion: proyecto.lugar, notas: proyecto.notas, creada: proyecto.creado_en?.slice(0, 10) }),
@@ -82,7 +89,10 @@ export async function datosDeLaObra(db, proyectoId) {
       muebles: (e.muebles || []).map(m => (typeof m === "string" ? m : `${m.nombre}${m.cantidad > 1 ? ` x${m.cantidad}` : ""}`)),
     })),
     produccion: (produccion.data || []).map(p => sinVacios({
-      entrega: nombreEntrega(p.obra_id), inicio: p.start_date, entrega_pactada: p.due_date, descripcion: p.description,
+      ...(p.tanda
+        ? { tanda: p.tanda, muebles: (p.muebles || []).map(m => `${m.nombre}${m.cantidad > 1 ? ` x${m.cantidad}` : ""} → ${nombreEntrega(m.entrega_id) || "sin asignar"}${m.medidas_pendientes ? " (medidas pendientes)" : ""}`) }
+        : { entrega: nombreEntrega(p.obra_id) }),
+      inicio: p.start_date, entrega_pactada: p.due_date, descripcion: p.description,
       estaciones: (p.stations || []).map(s => sinVacios({ estacion: s.name, estado: s.status, desde: s.start_date, hasta: s.end_date, hora_inicio: s.start_time, hora_fin: s.end_time, minutos: s.duration_min, operario: s.operario, nota: s.note })),
       aclaraciones: (p.clarifications || []).map(c => sinVacios({ titulo: c.title, estacion: c.station, detalle: c.detail })),
       historial: (p.history || []).slice(0, 25).map(h => `${(h.time || "").slice(0, 10)} ${h.user || ""}: ${h.action}`),

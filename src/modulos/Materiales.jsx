@@ -8,6 +8,7 @@ import { VisorFotos } from "../components/VisorFotos.jsx";
 import { diasHastaFecha, fmtDateAixa, sinAcentos, textoDiasEntrega, uid } from "../lib/formato.js";
 import { CAMPOS_BUSQUEDA_MAT, DIAS_ALERTA_MAT, ESTADOS_MAT, ESTADOS_MAT_PEDIR, ESTADO_MAT_COLORS, EXT_IMPORTABLES, TERMINACIONES, TIPOS_MATERIAL, UNIDADES, alertasMateriales, detalleFaltante, entregaDeLista, esListaGeneral, extArchivo, listaEntregada, normNombreObra, resumenMateriales } from "../lib/materiales.js";
 import { proximasPorObra } from "../lib/riesgo.js";
+import { entregaDeTanda, tandasDeObra } from "../lib/tandas.js";
 import { generarPDFMateriales } from "../lib/pdf.js";
 import { CerrarConAtras } from "../lib/atras.js";
 import { Icono } from "../components/Icono.jsx";
@@ -161,7 +162,7 @@ function ImportarMaterialesIA({ lista, onClose, onAgregar }) {
   );
 }
 
-export function MaterialesModule({ sesion, entregas = [], proyectos = [] }) {
+export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas = [] }) {
   const [listasTodas, setListas] = useState([]);
   const { activas: obras, archivadas, existentes } = vinculoEntregas(entregas);
   // Lo de entregas u obras archivadas no se muestra
@@ -389,19 +390,21 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [] }) {
     await guardarLista(listaId, { obra_id: obraId });
   }
 
-  // Una tarjeta por obra, como en Entregas: adentro, los materiales generales de la obra y los de cada entrega.
+  // Una tarjeta por obra, como en Entregas: adentro, los materiales generales de la obra y los de cada entrega
+  // (obras de antes) o los de cada tanda de producción (obras nuevas).
   // Una lista que no es de ninguna obra de Entregas queda sola en su tarjeta (se puede vincular).
   const proyectosVivos = proyectos.filter(p => !p.archivada);
   const proyectoDeLista = l => {
     const e = obras.find(o => o.id === l.obra_id);
-    return proyectosVivos.find(p => p.id === (e ? e.proyecto_id : l.obra_id)) || null;
+    const t = !e && tandas.find(x => x.id === l.obra_id);
+    return proyectosVivos.find(p => p.id === (e ? e.proyecto_id : t ? t.obra_id : l.obra_id)) || null;
   };
   const grupos = [];
   const porProyecto = new Map();
   for (const l of listas) {
     const p = proyectoDeLista(l);
     if (p) { porProyecto.set(p.id, [...(porProyecto.get(p.id) || []), l]); continue; }
-    const e = entregaDeLista(l, obras, proyectos);
+    const e = entregaDeLista(l, obras, proyectos, tandas);
     grupos.push({ key: `l:${l.id}`, p: null, titulo: l.obra_nombre, lugar: l.obra_lugar, entrega: e, ultimaFecha: e?.fecha || "", todasEntregadas: e?.estado === "terminado",
       secciones: [{ key: l.id, label: l.obra_nombre, e, lista: l }] });
   }
@@ -413,7 +416,10 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [] }) {
       todasEntregadas: ents.length > 0 && ents.every(e => e.estado === "terminado"),
       secciones: [
         { key: "general", label: "General de la obra", general: true, lista: ls.find(l => l.obra_id === pid) || null },
-        ...ents.map(e => ({ key: e.id, label: e.etiqueta || "Entrega", e, lista: ls.find(l => l.obra_id === e.id) || null })),
+        ...tandasDeObra(tandas, pid).map(t => ({ key: t.id, label: t.tanda, tanda: t, e: entregaDeTanda(t, obras), lista: ls.find(l => l.obra_id === t.id) || null })),
+        // En las obras por tandas, las entregas solo aparecen si ya tenían su lista
+        ...ents.filter(e => !tandasDeObra(tandas, pid).length || ls.some(l => l.obra_id === e.id))
+          .map(e => ({ key: e.id, label: e.etiqueta || "Entrega", e, lista: ls.find(l => l.obra_id === e.id) || null })),
       ] });
   }
   for (const g of grupos) {
@@ -425,7 +431,7 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [] }) {
   const totalCompletas = grupos.filter(g => g.r.completo).length;
   const totalFaltaPedir = grupos.reduce((s, g) => s + g.r.faltaPedir.length, 0);
   const totalFaltaRecibir = grupos.reduce((s, g) => s + g.r.faltaRecibir.length, 0);
-  const alertas = alertasMateriales(listas, obras, proyectos);
+  const alertas = alertasMateriales(listas, obras, proyectos, tandas);
   const urgenteGrupo = g => alertas.some(a => g.listas.some(l => l.id === a.lista.id));
   const nombreLista = l => esListaGeneral(l, proyectos, obras) ? `${l.obra_nombre} · General de la obra` : l.obra_nombre;
 
@@ -455,10 +461,11 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [] }) {
   // La lista general de la obra (o la de una entrega vieja que no la tenga) se crea la primera vez que se abre
   async function asegurarLista(g, sec) {
     if (sec.lista) return sec.lista;
-    const obraId = sec.general ? g.p.id : sec.e.id;
+    const obraId = sec.general ? g.p.id : sec.tanda ? sec.tanda.id : sec.e.id;
     let [fila] = (await sbFetch(`materiales?obra_id=eq.${encodeURIComponent(obraId)}&select=*&limit=1`)) || [];
     if (!fila) [fila] = await insertMaterial(sec.general
       ? { obra_id: obraId, obra_nombre: g.p.nombre, obra_lugar: g.p.lugar || "", items: [], notas: "" }
+      : sec.tanda ? { obra_id: obraId, obra_nombre: `${g.p.nombre} · ${sec.tanda.tanda}`, obra_lugar: g.p.lugar || "", items: [], notas: "" }
       : { obra_id: obraId, obra_nombre: sec.e.nombre, obra_lugar: sec.e.lugar, items: [], notas: "" });
     const todas = (await getMateriales()) || [];
     setListas(todas);
@@ -676,9 +683,10 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [] }) {
         const items = selected.items || [];
         const r = resumenMateriales(items);
         const pct = items.length ? Math.round((r.stock + r.recibidos)/items.length*100) : 0;
-        const entrega = entregaDeLista(selected, obras, proyectos);
+        const entrega = entregaDeLista(selected, obras, proyectos, tandas);
         const esGeneral = esListaGeneral(selected, proyectos, obras);
-        const entregada = listaEntregada(selected, entregas);
+        const tandaSel = tandas.find(t => t.id === selected.obra_id);
+        const entregada = listaEntregada(selected, entregas, tandas);
         const g = grupos.find(x => x.key === grupoKey && x.listas.some(l => l.id === selected.id)) || grupoDeLista(selected);
         const diasEntrega = entrega?.fecha ? diasHastaFecha(entrega.fecha) : null;
         const urgente = diasEntrega !== null && entrega.estado !== "terminado" && diasEntrega <= DIAS_ALERTA_MAT && !r.completo && items.length > 0;
@@ -742,7 +750,14 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [] }) {
                 )}
                 {/* Entrega (desde Entregas) */}
                 <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:10, fontSize:12, color:"#64748B", flexWrap:"wrap" }}>
-                  {esGeneral ? (
+                  {tandaSel ? (
+                    <span style={{ color: urgente?"#DC2626":"#64748B", fontWeight: urgente?700:500 }}>
+                      <Icono n="fabrica" /> Tanda de producción "{tandaSel.tanda}" · <Icono n="calendario" /> {entrega
+                        ? <>va con {entrega.etiqueta || "la entrega"} del {fmtDateAixa(entrega.fecha)} · {textoDiasEntrega(diasEntrega)}</>
+                        : "sin entregas pendientes con fecha: no se avisa por fecha"}
+                      {entregada && <span style={{ fontWeight:400 }}> · lo reservado en el pañol ya se descontó</span>}
+                    </span>
+                  ) : esGeneral ? (
                     <span style={{ color: urgente?"#DC2626":"#64748B", fontWeight: urgente?700:500 }}>
                       <Icono n="calendario" /> {entrega
                         ? <>Avisa con la próxima entrega: {entrega.etiqueta || "entrega"} el {fmtDateAixa(entrega.fecha)} · {textoDiasEntrega(diasEntrega)}</>
@@ -772,7 +787,7 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [] }) {
                   background: r.completo?"#ECFDF5":urgente?"#FEF2F2":"#FFFBEB",
                   border:`1px solid ${r.completo?"#A7F3D0":urgente?"#FECACA":"#FDE68A"}` }}>
                   {r.completo ? (
-                    <div style={{ fontSize:13, fontWeight:700, color:"#059669" }}><Icono n="checkCirculo" /> Están todos los materiales {esGeneral ? "generales de la obra" : g?.p ? "de esta entrega" : "para esta obra"} <span style={{ fontWeight:400 }}>({r.stock} en stock, {r.recibidos} recibidos)</span></div>
+                    <div style={{ fontSize:13, fontWeight:700, color:"#059669" }}><Icono n="checkCirculo" /> Están todos los materiales {esGeneral ? "generales de la obra" : tandaSel ? "de esta tanda" : g?.p ? "de esta entrega" : "para esta obra"} <span style={{ fontWeight:400 }}>({r.stock} en stock, {r.recibidos} recibidos)</span></div>
                   ) : (
                     <>
                       <div style={{ fontSize:13, fontWeight:700, color: urgente?"#DC2626":"#B45309", marginBottom:6 }}>
@@ -947,7 +962,7 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [] }) {
                 </div>
               ))}
             </div>
-            <PanolMaterial itemData={itemData} setItemData={setItemData} nuevo={!editingItem} entregada={listaEntregada(selected, entregas)} />
+            <PanolMaterial itemData={itemData} setItemData={setItemData} nuevo={!editingItem} entregada={listaEntregada(selected, entregas, tandas)} />
             {/* Archivos del material (PDF, fotos, planos, planillas...) */}
             <div style={{ marginTop:16 }}>
               <label style={{ display:"block", fontSize:12, fontWeight:600, color:"#475569", marginBottom:5 }}>Archivos</label>
@@ -993,7 +1008,7 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [] }) {
 
       {/* MODAL: AGREGAR ENTREGA */}
       {showNuevaObra && <ModalElegirEntrega titulo="Vincular una entrega a Materiales" color="#0F766E"
-        entregas={obras.filter(e => !listasTodas.some(l => l.obra_id === e.id))}
+        entregas={obras.filter(e => !listasTodas.some(l => l.obra_id === e.id) && !tandasDeObra(tandas, e.proyecto_id).length)}
         onClose={() => setShowNuevaObra(false)} onElegir={crearListaEntrega} />}
 
       {visor && <VisorFotos fotos={visor.fotos} inicio={visor.inicio} onCerrar={() => setVisor(null)} />}
