@@ -553,7 +553,7 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
         )}
         {isAdmin && <UltimoAviso tipo="materiales" />}
         <button onClick={() => setShowNuevaObra(true)} title="Para entregas que todavía no están acá. Las nuevas se agregan solas al crearlas en Entregas."
-          style={{ padding:"9px 18px", background:"var(--mg-ok)", border:"none", borderRadius:8, color:"var(--mg-on-ink)", fontSize:13, fontWeight:600, cursor:"pointer" }}>
+          style={{ padding:"9px 18px", background:"var(--mg-text)", border:"none", borderRadius:8, color:"var(--mg-on-ink)", fontSize:13, fontWeight:600, cursor:"pointer" }}>
           <Icono n="link" /> Vincular entrega
         </button>
       </div>
