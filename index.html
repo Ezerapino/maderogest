@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#1a0e00" />
+    <meta name="theme-color" content="#FFFFFF" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -12,6 +12,17 @@
     <link rel="icon" type="image/png" href="/logo-aixa.png" />
     <link rel="apple-touch-icon" href="/logo-aixa.png" />
     <link rel="manifest" href="/manifest.json" />
+    <!-- Tema (claro / oscuro / sistema) antes de dibujar, para que no parpadee en blanco: ver src/lib/tema.js -->
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("maderogest-tema") || "sistema";
+          var oscuro = t === "oscuro" || (t === "sistema" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.dataset.tema = oscuro ? "oscuro" : "claro";
+          document.documentElement.style.colorScheme = oscuro ? "dark" : "light";
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

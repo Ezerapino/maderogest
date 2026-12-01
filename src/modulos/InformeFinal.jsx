@@ -9,13 +9,13 @@ import { apiFetch, b64ToBlob, deleteFileAvance, firmarInformeFinal, getInformeFi
 import { fmtDateTimeAixa, uid } from "../lib/formato.js";
 import { armarPdfInforme, nombrePdfInforme } from "../lib/informePdf.js";
 
-const AZUL = "#1A2B4A", NARANJA = "#ff6b35", VERDE = "#059669", GRIS = "#64748B", BORDE = "#E2E8F0";
+const AZUL = "var(--mg-text)", NARANJA = "var(--mg-warn)", VERDE = "var(--mg-ok)", GRIS = "var(--mg-text-3)", BORDE = "var(--mg-line)";
 const esImagen = f => (f?.type || "").startsWith("image/") || /\.(jpe?g|png|gif|webp|heic)$/i.test(f?.name || "");
 const CARGOS = ["Encargado de obra", "Arquitecto", "Cliente"];
 
-const inp = { width: "100%", padding: "12px 14px", background: "#F8FAFC", border: `1.5px solid ${BORDE}`, borderRadius: 10, color: AZUL, fontFamily: "'Inter',sans-serif", fontSize: 14, outline: "none", boxSizing: "border-box" };
+const inp = { width: "100%", padding: "12px 14px", background: "var(--mg-surface-2)", border: `1.5px solid ${BORDE}`, borderRadius: 10, color: AZUL, fontFamily: "'Inter',sans-serif", fontSize: 14, outline: "none", boxSizing: "border-box" };
 const lbl = { display: "block", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: .5, color: GRIS, marginBottom: 6 };
-const boton = (fondo, color = "#fff", borde = "none") => ({ padding: "12px 16px", minHeight: 46, border: borde, borderRadius: 10, background: fondo, color, fontFamily: "'Inter',sans-serif", fontSize: 14, fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7 });
+const boton = (fondo, color = "var(--mg-surface)", borde = "none") => ({ padding: "12px 16px", minHeight: 46, border: borde, borderRadius: 10, background: fondo, color, fontFamily: "'Inter',sans-serif", fontSize: 14, fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7 });
 
 // Los "faltantes" que se escribían como texto pasan a ser una lista (una línea = un pendiente)
 function pendientesDesdeTexto(texto) {
@@ -217,7 +217,7 @@ export function InformeFinal({ obra, sesion, puedeEditar, onClose, onSave }) {
 
   const fotos = archivos.filter(esImagen), otros = archivos.filter(a => !esImagen(a));
   const abiertos = pendientes.filter(p => !p.resuelto).length;
-  const estiloCampo = bloqueado ? { ...inp, background: "#fff", border: "1px solid #F1F5F9", paddingLeft: 0, paddingRight: 0 } : inp;
+  const estiloCampo = bloqueado ? { ...inp, background: "var(--mg-surface)", border: "1px solid var(--mg-surface-3)", paddingLeft: 0, paddingRight: 0 } : inp;
   const campoTexto = (key, label, ph, multi) => (
     <div key={key}>
       <label style={lbl}>{label}</label>
@@ -230,10 +230,10 @@ export function InformeFinal({ obra, sesion, puedeEditar, onClose, onSave }) {
   return (
     <div onClick={e => e.target === e.currentTarget && cerrar()} className="modal-fondo" style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.75)", zIndex: 700, overflowY: "auto", padding: "20px 16px", display: "flex", justifyContent: "center", alignItems: "flex-start" }}>
       <CerrarConAtras onClose={cerrar} />
-      <div className="modal-caja" style={{ background: "#fff", borderRadius: 14, width: "100%", maxWidth: 860, boxShadow: "0 24px 60px rgba(0,0,0,.25)", overflow: "hidden", display: "flex", flexDirection: "column" }}>
+      <div className="modal-caja" style={{ background: "var(--mg-surface)", borderRadius: 14, width: "100%", maxWidth: 860, boxShadow: "0 24px 60px rgba(0,0,0,.25)", overflow: "hidden", display: "flex", flexDirection: "column" }}>
 
         {/* Encabezado */}
-        <div style={{ background: AZUL, color: "#fff", padding: "18px clamp(16px,4vw,32px)", display: "flex", alignItems: "flex-start", gap: 12, borderBottom: `3px solid ${NARANJA}` }}>
+        <div style={{ background: AZUL, color: "var(--mg-on-ink)", padding: "18px clamp(16px,4vw,32px)", display: "flex", alignItems: "flex-start", gap: 12, borderBottom: `3px solid ${NARANJA}` }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase", opacity: .7 }}>Informe final de obra</div>
             <div style={{ fontFamily: "'Sora',sans-serif", fontSize: 20, fontWeight: 800, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis" }}>{form.nombreObra || obra.nombre}</div>
@@ -241,20 +241,20 @@ export function InformeFinal({ obra, sesion, puedeEditar, onClose, onSave }) {
               {cargando ? "Cargando…" : firmado ? <><Icono n="bloqueado" /> Firmado: ya no se puede cambiar</> : cambios ? "Cambios sin guardar" : informe ? <><Icono n="check" /> Guardado</> : "Nuevo, todavía sin guardar"}
             </div>
           </div>
-          <button onClick={cerrar} aria-label="Cerrar" style={{ background: "rgba(255,255,255,.15)", border: "1px solid rgba(255,255,255,.3)", borderRadius: 10, width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#fff", flexShrink: 0 }}><Icono n="cerrar" /></button>
+          <button onClick={cerrar} aria-label="Cerrar" style={{ background: "rgba(255,255,255,.15)", border: "1px solid rgba(255,255,255,.3)", borderRadius: 10, width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "var(--mg-on-ink)", flexShrink: 0 }}><Icono n="cerrar" /></button>
         </div>
 
-        {cargando ? <div style={{ padding: "70px 20px", textAlign: "center", color: "#94A3B8", fontSize: 14 }}>Cargando informe…</div> : (
+        {cargando ? <div style={{ padding: "70px 20px", textAlign: "center", color: "var(--mg-text-4)", fontSize: 14 }}>Cargando informe…</div> : (
           <div style={{ padding: "22px clamp(16px,4vw,32px) 8px" }}>
 
             {firmado && (
-              <div style={{ background: "#ECFDF5", border: "1px solid #A7F3D0", borderRadius: 12, padding: 14, marginBottom: 24, display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
-                {informe.firma?.imagen?.url && <img src={informe.firma.imagen.url} alt="Firma" style={{ height: 54, maxWidth: 150, objectFit: "contain", background: "#fff", borderRadius: 8, border: "1px solid #D1FAE5", padding: 4 }} />}
-                <div style={{ flex: 1, minWidth: 180, fontSize: 13, color: "#065F46", lineHeight: 1.5 }}>
+              <div style={{ background: "var(--mg-ok-soft)", border: "1px solid var(--mg-ok-line)", borderRadius: 12, padding: 14, marginBottom: 24, display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
+                {informe.firma?.imagen?.url && <img src={informe.firma.imagen.url} alt="Firma" style={{ height: 54, maxWidth: 150, objectFit: "contain", background: "var(--mg-surface)", borderRadius: 8, border: "1px solid var(--mg-ok-soft)", padding: 4 }} />}
+                <div style={{ flex: 1, minWidth: 180, fontSize: 13, color: "var(--mg-ok-strong)", lineHeight: 1.5 }}>
                   <b>Conformidad firmada por {informe.firma?.nombre}</b>{informe.firma?.cargo ? ` (${informe.firma.cargo})` : ""}<br />
                   {fmtDateTimeAixa(informe.firmado_en)}{informe.firma?.tomada_por ? ` · registró ${informe.firma.tomada_por}` : ""}
                 </div>
-                {esAdmin && <button onClick={reabrir} disabled={ocupado} style={{ ...boton("#fff", "#B45309", "1px solid #FCD34D"), minHeight: 38, padding: "8px 12px", fontSize: 12 }}><Icono n="deshacer" /> Reabrir</button>}
+                {esAdmin && <button onClick={reabrir} disabled={ocupado} style={{ ...boton("var(--mg-surface)", "var(--mg-warn)", "1px solid var(--mg-warn-line)"), minHeight: 38, padding: "8px 12px", fontSize: 12 }}><Icono n="deshacer" /> Reabrir</button>}
               </div>
             )}
 
@@ -281,7 +281,7 @@ export function InformeFinal({ obra, sesion, puedeEditar, onClose, onSave }) {
               {!bloqueado && (
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
                   <button onClick={() => camaraRef.current?.click()} style={boton(AZUL)}><Icono n="camara" /> Sacar foto</button>
-                  <button onClick={() => galeriaRef.current?.click()} style={boton("#F1F5F9", AZUL, `1px solid ${BORDE}`)}><Icono n="imagen" /> Elegir archivos</button>
+                  <button onClick={() => galeriaRef.current?.click()} style={boton("var(--mg-surface-3)", AZUL, `1px solid ${BORDE}`)}><Icono n="imagen" /> Elegir archivos</button>
                   <input ref={camaraRef} type="file" accept="image/*" capture="environment" style={{ display: "none" }} onChange={e => { agregarArchivos(e.target.files); e.target.value = ""; }} />
                   <input ref={galeriaRef} type="file" multiple accept="image/*,.pdf,.doc,.docx" style={{ display: "none" }} onChange={e => { agregarArchivos(e.target.files); e.target.value = ""; }} />
                 </div>
@@ -289,11 +289,11 @@ export function InformeFinal({ obra, sesion, puedeEditar, onClose, onSave }) {
               {fotos.length > 0 && (
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(104px,1fr))", gap: 8 }}>
                   {fotos.map(f => (
-                    <div key={f.path || f.tmp} style={{ position: "relative", aspectRatio: "1", borderRadius: 10, overflow: "hidden", border: `1px solid ${BORDE}`, background: "#F1F5F9" }}>
+                    <div key={f.path || f.tmp} style={{ position: "relative", aspectRatio: "1", borderRadius: 10, overflow: "hidden", border: `1px solid ${BORDE}`, background: "var(--mg-surface-3)" }}>
                       <img src={f.url || f.previa || f.b64} alt={f.name} onClick={() => f.url && window.open(f.url, "_blank")} style={{ width: "100%", height: "100%", objectFit: "cover", opacity: f.subiendo ? .45 : 1, cursor: f.url ? "zoom-in" : "default" }} />
                       {f.subiendo && <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, color: AZUL }}>Subiendo…</div>}
-                      {!f.subiendo && !f.path && <div style={{ position: "absolute", left: 4, bottom: 4, fontSize: 10, fontWeight: 700, background: "#FEF3C7", color: "#92400E", borderRadius: 6, padding: "2px 6px" }}>Sin subir</div>}
-                      {!bloqueado && !f.subiendo && <button onClick={() => quitarArchivo(f.path || f.tmp)} aria-label="Quitar foto" style={{ position: "absolute", top: 4, right: 4, width: 30, height: 30, borderRadius: 15, border: "none", background: "rgba(15,23,42,.65)", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><Icono n="cerrar" tam={14} /></button>}
+                      {!f.subiendo && !f.path && <div style={{ position: "absolute", left: 4, bottom: 4, fontSize: 10, fontWeight: 700, background: "var(--mg-warn-soft)", color: "var(--mg-warn-strong)", borderRadius: 6, padding: "2px 6px" }}>Sin subir</div>}
+                      {!bloqueado && !f.subiendo && <button onClick={() => quitarArchivo(f.path || f.tmp)} aria-label="Quitar foto" style={{ position: "absolute", top: 4, right: 4, width: 30, height: 30, borderRadius: 15, border: "none", background: "rgba(15,23,42,.65)", color: "var(--mg-on-ink)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><Icono n="cerrar" tam={14} /></button>}
                     </div>
                   ))}
                 </div>
@@ -302,7 +302,7 @@ export function InformeFinal({ obra, sesion, puedeEditar, onClose, onSave }) {
                 <div key={f.path || f.tmp} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", border: `1px solid ${BORDE}`, borderRadius: 10, marginBottom: 6 }}>
                   <Icono n="documento" color={GRIS} />
                   <a href={f.url || undefined} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, fontSize: 13, color: AZUL, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}{f.subiendo ? " · subiendo…" : !f.path ? " · sin subir" : ""}</a>
-                  {!bloqueado && !f.subiendo && <button onClick={() => quitarArchivo(f.path || f.tmp)} aria-label="Quitar archivo" style={{ background: "none", border: "none", color: "#94A3B8", cursor: "pointer", padding: 6 }}><Icono n="cerrar" /></button>}
+                  {!bloqueado && !f.subiendo && <button onClick={() => quitarArchivo(f.path || f.tmp)} aria-label="Quitar archivo" style={{ background: "none", border: "none", color: "var(--mg-text-4)", cursor: "pointer", padding: 6 }}><Icono n="cerrar" /></button>}
                 </div>))}</div>}
             </Seccion>
 
@@ -310,19 +310,19 @@ export function InformeFinal({ obra, sesion, puedeEditar, onClose, onSave }) {
               {campoTexto("informe", "Detalle del trabajo", "Qué se instaló, observaciones, aclaraciones…", true)}
             </Seccion>
 
-            <Seccion titulo="Pendientes" extra={pendientes.length > 0 && <span style={{ fontSize: 12, fontWeight: 700, color: abiertos ? "#B45309" : VERDE }}>{abiertos ? `${abiertos} abierto${abiertos === 1 ? "" : "s"}` : "Todos resueltos"}</span>}>
+            <Seccion titulo="Pendientes" extra={pendientes.length > 0 && <span style={{ fontSize: 12, fontWeight: 700, color: abiertos ? "var(--mg-warn)" : VERDE }}>{abiertos ? `${abiertos} abierto${abiertos === 1 ? "" : "s"}` : "Todos resueltos"}</span>}>
               {pendientes.length === 0 && <p style={{ fontSize: 13, color: GRIS, margin: "0 0 12px" }}>{bloqueado ? "Sin pendientes: la obra se entregó completa." : "Remates, faltantes o detalles a resolver. Si no queda nada, dejalo vacío."}</p>}
               {pendientes.map(p => (
-                <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", border: `1px solid ${p.resuelto ? "#A7F3D0" : BORDE}`, background: p.resuelto ? "#F0FDF4" : "#fff", borderRadius: 10, marginBottom: 6 }}>
+                <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", border: `1px solid ${p.resuelto ? "var(--mg-ok-line)" : BORDE}`, background: p.resuelto ? "var(--mg-ok-soft)" : "var(--mg-surface)", borderRadius: 10, marginBottom: 6 }}>
                   <button onClick={() => puedeEditar && alternarResuelto(p.id)} disabled={!puedeEditar} aria-label={p.resuelto ? "Marcar como abierto" : "Marcar como resuelto"}
-                    style={{ width: 32, height: 32, flexShrink: 0, borderRadius: 8, border: `2px solid ${p.resuelto ? VERDE : "#CBD5E1"}`, background: p.resuelto ? VERDE : "#fff", color: "#fff", cursor: puedeEditar ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    style={{ width: 32, height: 32, flexShrink: 0, borderRadius: 8, border: `2px solid ${p.resuelto ? VERDE : "var(--mg-line-strong)"}`, background: p.resuelto ? VERDE : "var(--mg-surface)", color: "var(--mg-on-ink)", cursor: puedeEditar ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center" }}>
                     {p.resuelto && <Icono n="check" tam={16} />}
                   </button>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 14, color: AZUL, textDecoration: p.resuelto ? "line-through" : "none", wordBreak: "break-word" }}>{p.texto}</div>
                     {p.resuelto && <div style={{ fontSize: 11, color: VERDE, marginTop: 2 }}>Resuelto {fmtDateTimeAixa(p.resuelto.fecha)}{p.resuelto.por ? ` · ${p.resuelto.por}` : ""}</div>}
                   </div>
-                  {!bloqueado && <button onClick={() => { setPendientes(x => x.filter(y => y.id !== p.id)); setCambios(true); }} aria-label="Quitar pendiente" style={{ background: "none", border: "none", color: "#94A3B8", cursor: "pointer", padding: 6 }}><Icono n="cerrar" /></button>}
+                  {!bloqueado && <button onClick={() => { setPendientes(x => x.filter(y => y.id !== p.id)); setCambios(true); }} aria-label="Quitar pendiente" style={{ background: "none", border: "none", color: "var(--mg-text-4)", cursor: "pointer", padding: 6 }}><Icono n="cerrar" /></button>}
                 </div>
               ))}
               {!bloqueado && (
@@ -342,14 +342,14 @@ export function InformeFinal({ obra, sesion, puedeEditar, onClose, onSave }) {
 
         {/* Botones fijos abajo (a mano del pulgar en el celular) */}
         {!cargando && (
-          <div style={{ position: "sticky", bottom: 0, background: "#fff", borderTop: `1px solid ${BORDE}`, padding: "12px clamp(16px,4vw,32px)", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-            {paso && <div style={{ width: "100%", fontSize: 12, fontWeight: 600, color: "#2563EB" }}>{paso}</div>}
-            {!bloqueado && <button onClick={guardar} disabled={ocupado || !cambios} style={{ ...boton(cambios ? VERDE : "#94A3B8"), flex: "1 1 120px", cursor: ocupado || !cambios ? "not-allowed" : "pointer" }}><Icono n="guardar" /> {guardando ? "Guardando…" : cambios ? "Guardar" : "Guardado"}</button>}
-            <button onClick={verPdf} disabled={ocupado} style={{ ...boton("#EFF6FF", "#1D4ED8", "1px solid #BFDBFE"), flex: "1 1 120px" }}><Icono n="documento" /> {firmado ? "PDF firmado" : "Ver PDF"}</button>
+          <div style={{ position: "sticky", bottom: 0, background: "var(--mg-surface)", borderTop: `1px solid ${BORDE}`, padding: "12px clamp(16px,4vw,32px)", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            {paso && <div style={{ width: "100%", fontSize: 12, fontWeight: 600, color: "var(--mg-accent)" }}>{paso}</div>}
+            {!bloqueado && <button onClick={guardar} disabled={ocupado || !cambios} style={{ ...boton(cambios ? VERDE : "var(--mg-text-4)"), flex: "1 1 120px", cursor: ocupado || !cambios ? "not-allowed" : "pointer" }}><Icono n="guardar" /> {guardando ? "Guardando…" : cambios ? "Guardar" : "Guardado"}</button>}
+            <button onClick={verPdf} disabled={ocupado} style={{ ...boton("var(--mg-accent-soft)", "var(--mg-accent-strong)", "1px solid var(--mg-accent-line)"), flex: "1 1 120px" }}><Icono n="documento" /> {firmado ? "PDF firmado" : "Ver PDF"}</button>
             {!bloqueado && <button onClick={() => setFirmando(true)} disabled={ocupado || archivos.some(a => a.subiendo)} style={{ ...boton(NARANJA), flex: "1 1 160px" }}><Icono n="editar" /> Firmar</button>}
             {informe && (
               <EnviarPorMail deshabilitado={cambios || ocupado} motivo="Guardá el informe antes de enviarlo"
-                estiloBoton={{ ...boton("#0F766E"), flex: "1 1 140px" }}
+                estiloBoton={{ ...boton("var(--mg-ok)"), flex: "1 1 140px" }}
                 enviar={para => apiFetch("/api/enviar-informe-final", { method: "POST", body: JSON.stringify({ obraAvanceId: obra.id, para }) })} />
             )}
           </div>
@@ -366,7 +366,7 @@ export function InformeFinal({ obra, sesion, puedeEditar, onClose, onSave }) {
 function DeclaracionEntrega({ pendientes }) {
   return <>
     Recibo conforme los trabajos descriptos en el informe{pendientes.length ? ", con estos pendientes:" : ", sin pendientes."}
-    {pendientes.length > 0 && <ul style={{ margin: "8px 0 0", paddingLeft: 20, color: "#B45309" }}>{pendientes.map(p => <li key={p.id}>{p.texto}</li>)}</ul>}
+    {pendientes.length > 0 && <ul style={{ margin: "8px 0 0", paddingLeft: 20, color: "var(--mg-warn)" }}>{pendientes.map(p => <li key={p.id}>{p.texto}</li>)}</ul>}
   </>;
 }
 
@@ -386,7 +386,7 @@ export function ModalFirma({ titulo, etiqueta = "Conformidad de entrega", declar
 
   const cerrar = () => { if (ocupado) return false; onClose(); };
   return (
-    <div className="modal-fondo modal-centrado" style={{ position: "fixed", inset: 0, zIndex: 900, background: "#fff", overflowY: "auto" }}>
+    <div className="modal-fondo modal-centrado" style={{ position: "fixed", inset: 0, zIndex: 900, background: "var(--mg-surface)", overflowY: "auto" }}>
       <CerrarConAtras onClose={cerrar} />
       <div style={{ maxWidth: 640, margin: "0 auto", padding: "16px 16px calc(24px + env(safe-area-inset-bottom))" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
@@ -394,10 +394,10 @@ export function ModalFirma({ titulo, etiqueta = "Conformidad de entrega", declar
             <div style={{ fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase", color: GRIS }}>{etiqueta}</div>
             <div style={{ fontFamily: "'Sora',sans-serif", fontSize: 19, fontWeight: 800, color: AZUL }}>{titulo}</div>
           </div>
-          <button onClick={cerrar} disabled={ocupado} aria-label="Volver" style={{ width: 42, height: 42, borderRadius: 10, border: `1px solid ${BORDE}`, background: "#F8FAFC", color: AZUL, cursor: "pointer", flexShrink: 0 }}><Icono n="cerrar" /></button>
+          <button onClick={cerrar} disabled={ocupado} aria-label="Volver" style={{ width: 42, height: 42, borderRadius: 10, border: `1px solid ${BORDE}`, background: "var(--mg-surface-2)", color: AZUL, cursor: "pointer", flexShrink: 0 }}><Icono n="cerrar" /></button>
         </div>
 
-        <div style={{ background: "#F8FAFC", border: `1px solid ${BORDE}`, borderRadius: 12, padding: 14, fontSize: 14, color: AZUL, lineHeight: 1.5, marginBottom: 18 }}>
+        <div style={{ background: "var(--mg-surface-2)", border: `1px solid ${BORDE}`, borderRadius: 12, padding: 14, fontSize: 14, color: AZUL, lineHeight: 1.5, marginBottom: 18 }}>
           {declaracion}
         </div>
 
@@ -407,27 +407,27 @@ export function ModalFirma({ titulo, etiqueta = "Conformidad de entrega", declar
         <label style={lbl}>Cargo</label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: cargo === "Otro" ? 8 : 14 }}>
           {[...cargos, "Otro"].map(c => (
-            <button key={c} onClick={() => setCargo(c)} style={{ padding: "10px 14px", minHeight: 42, borderRadius: 20, fontSize: 13, fontWeight: 600, cursor: "pointer", border: `1.5px solid ${cargo === c ? AZUL : BORDE}`, background: cargo === c ? AZUL : "#fff", color: cargo === c ? "#fff" : AZUL }}>{c}</button>
+            <button key={c} onClick={() => setCargo(c)} style={{ padding: "10px 14px", minHeight: 42, borderRadius: 20, fontSize: 13, fontWeight: 600, cursor: "pointer", border: `1.5px solid ${cargo === c ? AZUL : BORDE}`, background: cargo === c ? AZUL : "var(--mg-surface)", color: cargo === c ? "var(--mg-on-ink)" : AZUL }}>{c}</button>
           ))}
         </div>
         {cargo === "Otro" && <input value={otroCargo} onChange={e => setOtroCargo(e.target.value)} placeholder="Ej: Jefe de mantenimiento" style={{ ...inp, marginBottom: 14 }} />}
 
         <label style={lbl}>Email para mandarle el PDF (opcional)</label>
-        <input type="email" inputMode="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="encargado@empresa.com" autoComplete="off" style={{ ...inp, borderColor: emailOk ? BORDE : "#FCA5A5", marginBottom: 4 }} />
-        <div style={{ fontSize: 12, color: emailOk ? GRIS : "#DC2626", marginBottom: 16 }}>{emailOk ? "También le llega a la lista de avisos de MaderoGest (los mismos de las alertas)." : "Revisá el email."}</div>
+        <input type="email" inputMode="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="encargado@empresa.com" autoComplete="off" style={{ ...inp, borderColor: emailOk ? BORDE : "var(--mg-bad-line)", marginBottom: 4 }} />
+        <div style={{ fontSize: 12, color: emailOk ? GRIS : "var(--mg-bad)", marginBottom: 16 }}>{emailOk ? "También le llega a la lista de avisos de MaderoGest (los mismos de las alertas)." : "Revisá el email."}</div>
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
           <label style={lbl}>Firma</label>
-          {hayFirma && <button onClick={() => { padRef.current?.borrar(); setHayFirma(false); }} disabled={ocupado} style={{ background: "none", border: "none", color: "#DC2626", fontSize: 13, fontWeight: 600, cursor: "pointer", padding: "4px 0" }}>Borrar y repetir</button>}
+          {hayFirma && <button onClick={() => { padRef.current?.borrar(); setHayFirma(false); }} disabled={ocupado} style={{ background: "none", border: "none", color: "var(--mg-bad)", fontSize: 13, fontWeight: 600, cursor: "pointer", padding: "4px 0" }}>Borrar y repetir</button>}
         </div>
         <PadFirma ref={padRef} onCambio={setHayFirma} />
 
-        {paso && <div style={{ marginTop: 14, fontSize: 13, fontWeight: 600, color: "#2563EB" }}>{paso}</div>}
+        {paso && <div style={{ marginTop: 14, fontSize: 13, fontWeight: 600, color: "var(--mg-accent)" }}>{paso}</div>}
         <button onClick={() => onFirmar({ nombre: nombre.trim(), cargo: cargoFinal, email: email.trim(), imagenData: padRef.current.imagen() })} disabled={!listo}
-          style={{ ...boton(listo ? NARANJA : "#CBD5E1"), width: "100%", marginTop: 16, minHeight: 52, fontSize: 15, cursor: listo ? "pointer" : "not-allowed" }}>
+          style={{ ...boton(listo ? NARANJA : "var(--mg-line-strong)"), width: "100%", marginTop: 16, minHeight: 52, fontSize: 15, cursor: listo ? "pointer" : "not-allowed" }}>
           <Icono n="check" /> {ocupado ? "Firmando…" : "Firmar y enviar PDF"}
         </button>
-        <p style={{ fontSize: 11.5, color: "#94A3B8", textAlign: "center", lineHeight: 1.5, marginTop: 10 }}>{nota}</p>
+        <p style={{ fontSize: 11.5, color: "var(--mg-text-4)", textAlign: "center", lineHeight: 1.5, marginTop: 10 }}>{nota}</p>
       </div>
     </div>
   );
@@ -447,7 +447,7 @@ function PadFirma({ ref, onCambio }) {
       if (c.width === Math.round(w * r) && c.height === Math.round(h * r)) return;
       c.width = Math.round(w * r); c.height = Math.round(h * r);
       const ctx = c.getContext("2d");
-      ctx.scale(r, r); ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#0F172A"; ctx.lineWidth = 2.4;
+      ctx.scale(r, r); ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "var(--mg-text)"; ctx.lineWidth = 2.4;
       if (trazos.current) { trazos.current = 0; onCambio(false); }
     };
     ajustar();
@@ -475,7 +475,7 @@ function PadFirma({ ref, onCambio }) {
   });
 
   const punto = e => { const r = canvasRef.current.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-  const bajar = e => { e.preventDefault(); canvasRef.current.setPointerCapture(e.pointerId); ultimo.current = punto(e); const ctx = canvasRef.current.getContext("2d"); ctx.beginPath(); ctx.arc(ultimo.current.x, ultimo.current.y, 1.2, 0, Math.PI * 2); ctx.fillStyle = "#0F172A"; ctx.fill(); };
+  const bajar = e => { e.preventDefault(); canvasRef.current.setPointerCapture(e.pointerId); ultimo.current = punto(e); const ctx = canvasRef.current.getContext("2d"); ctx.beginPath(); ctx.arc(ultimo.current.x, ultimo.current.y, 1.2, 0, Math.PI * 2); ctx.fillStyle = "var(--mg-text)"; ctx.fill(); };
   const mover = e => {
     if (!ultimo.current) return;
     e.preventDefault();
@@ -488,9 +488,9 @@ function PadFirma({ ref, onCambio }) {
   return (
     <div style={{ position: "relative" }}>
       <canvas ref={canvasRef} onPointerDown={bajar} onPointerMove={mover} onPointerUp={subir} onPointerCancel={subir} onPointerLeave={subir}
-        style={{ width: "100%", height: "min(46vh, 260px)", display: "block", touchAction: "none", background: "#fff", border: `2px dashed #CBD5E1`, borderRadius: 12, cursor: "crosshair" }} />
-      <div style={{ position: "absolute", left: 16, right: 16, bottom: 34, borderBottom: "1px solid #E2E8F0", pointerEvents: "none" }} />
-      <div style={{ position: "absolute", left: 16, bottom: 12, fontSize: 11, color: "#94A3B8", pointerEvents: "none" }}>Firmá acá con el dedo</div>
+        style={{ width: "100%", height: "min(46vh, 260px)", display: "block", touchAction: "none", background: "var(--mg-surface)", border: `2px dashed var(--mg-line-strong)`, borderRadius: 12, cursor: "crosshair" }} />
+      <div style={{ position: "absolute", left: 16, right: 16, bottom: 34, borderBottom: "1px solid var(--mg-line)", pointerEvents: "none" }} />
+      <div style={{ position: "absolute", left: 16, bottom: 12, fontSize: 11, color: "var(--mg-text-4)", pointerEvents: "none" }}>Firmá acá con el dedo</div>
     </div>
   );
 }

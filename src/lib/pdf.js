@@ -2,7 +2,10 @@
 import { confirmar } from "./avisos.js";
 import { getAgregados, imgToBase64 } from "./datos.js";
 import { diasRestantes, fmtDateAixa, fmtDurAixa, formatDate, getStatus } from "./formato.js";
-import { ESTADOS_MAT, ESTADO_MAT_COLORS, detalleFaltante, resumenMateriales } from "./materiales.js";
+import { ESTADOS_MAT, detalleFaltante, resumenMateriales } from "./materiales.js";
+
+// Colores de los estados de materiales en el PDF (fijos: el PDF se imprime siempre en claro)
+const ESTADO_MAT_COLORS = { stock:{bg:"#F5F3FF",text:"#7C3AED",border:"#DDD6FE"}, pendiente:{bg:"#FFF7ED",text:"#D97706",border:"#FDE68A"}, pedido:{bg:"#EFF6FF",text:"#2563EB",border:"#BFDBFE"}, parcial:{bg:"#FEF2F2",text:"#DC2626",border:"#FECACA"}, recibido:{bg:"#ECFDF5",text:"#059669",border:"#A7F3D0"} };
 import { ESTADO_LABELS, STATUS_META, normalizarMuebles, obraProgressAixa } from "./produccion.js";
 
 // Si con este cambio quedaron todas las estaciones completas, ofrece el informe de cierre

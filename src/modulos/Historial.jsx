@@ -41,8 +41,8 @@ export function HistorialModule() {
   }, [filtro]);
   useEffect(() => { getUsuarios().then(u => setUsuarios(u || [])).catch(() => {}); }, []);
 
-  const si = { padding: "8px 10px", background: "#ffffff", border: "1px solid #E2E8F0", borderRadius: 8, color: "#1A2B4A", fontFamily: "'Inter', sans-serif", fontSize: 13, outline: "none", minWidth: 0 };
-  const COLOR_ACCION = { "creó": "#059669", "modificó": "#2563EB", "borró": "#DC2626" };
+  const si = { padding: "8px 10px", background: "var(--mg-surface)", border: "1px solid var(--mg-line)", borderRadius: 8, color: "var(--mg-text)", fontFamily: "'Inter', sans-serif", fontSize: 13, outline: "none", minWidth: 0 };
+  const COLOR_ACCION = { "creó": "var(--mg-ok)", "modificó": "var(--mg-accent)", "borró": "var(--mg-bad)" };
   const hayFiltro = Object.values(filtro).some(Boolean);
   const dia = iso => new Date(iso).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const hora = iso => new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -50,8 +50,8 @@ export function HistorialModule() {
   return (
     <div>
       <div style={{ marginBottom: 16 }}>
-        <h2 style={{ fontFamily: "'Sora', sans-serif", fontSize: 18, fontWeight: 700, color: "#1A2B4A", margin: 0 }}><Icono n="historial" /> Historial de modificaciones</h2>
-        <div style={{ fontSize: 12, color: "#64748B", marginTop: 4 }}>Quién cambió qué y cuándo, en todas las pestañas. Solo lo ve {EMAIL_HISTORIAL}.</div>
+        <h2 style={{ fontFamily: "'Sora', sans-serif", fontSize: 18, fontWeight: 700, color: "var(--mg-text)", margin: 0 }}><Icono n="historial" /> Historial de modificaciones</h2>
+        <div style={{ fontSize: 12, color: "var(--mg-text-3)", marginTop: 4 }}>Quién cambió qué y cuándo, en todas las pestañas. Solo lo ve {EMAIL_HISTORIAL}.</div>
       </div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 18, alignItems: "center" }}>
@@ -64,35 +64,35 @@ export function HistorialModule() {
           {Object.entries(TABLAS_HISTORIAL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         <input value={filtro.obra} onChange={e => setFiltro(f => ({ ...f, obra: e.target.value }))} placeholder="Buscar obra..." style={{ ...si, flex: "1 1 160px" }} />
-        <label style={{ fontSize: 12, color: "#64748B", display: "flex", alignItems: "center", gap: 6 }}>Desde
+        <label style={{ fontSize: 12, color: "var(--mg-text-3)", display: "flex", alignItems: "center", gap: 6 }}>Desde
           <input type="date" value={filtro.desde} onChange={e => setFiltro(f => ({ ...f, desde: e.target.value }))} style={si} /></label>
-        <label style={{ fontSize: 12, color: "#64748B", display: "flex", alignItems: "center", gap: 6 }}>Hasta
+        <label style={{ fontSize: 12, color: "var(--mg-text-3)", display: "flex", alignItems: "center", gap: 6 }}>Hasta
           <input type="date" value={filtro.hasta} onChange={e => setFiltro(f => ({ ...f, hasta: e.target.value }))} style={si} /></label>
-        {hayFiltro && <button onClick={() => setFiltro({ quien: "", tabla: "", obra: "", desde: "", hasta: "" })} style={{ ...si, cursor: "pointer", color: "#64748B" }}><Icono n="cerrar" /> Limpiar</button>}
+        {hayFiltro && <button onClick={() => setFiltro({ quien: "", tabla: "", obra: "", desde: "", hasta: "" })} style={{ ...si, cursor: "pointer", color: "var(--mg-text-3)" }}><Icono n="cerrar" /> Limpiar</button>}
       </div>
 
       {!filas.length ? (
-        <div style={{ background: "#ffffff", border: "1px solid #E8ECF0", borderRadius: 12, padding: 30, textAlign: "center", color: "#94A3B8", fontSize: 13 }}>
+        <div style={{ background: "var(--mg-surface)", border: "1px solid var(--mg-line)", borderRadius: 12, padding: 30, textAlign: "center", color: "var(--mg-text-4)", fontSize: 13 }}>
           {cargando ? "Cargando…" : hayFiltro ? "No hay cambios con estos filtros." : "Todavía no hay cambios registrados."}
         </div>
       ) : (
-        <div style={{ background: "#ffffff", border: "1px solid #E8ECF0", borderRadius: 12, padding: "4px 18px" }}>
+        <div style={{ background: "var(--mg-surface)", border: "1px solid var(--mg-line)", borderRadius: 12, padding: "4px 18px" }}>
           {filas.map((r, i) => {
             const nuevoDia = i === 0 || dia(filas[i - 1].creado_en) !== dia(r.creado_en);
             const renglones = renglonesHistorial(r);
             return (
               <div key={r.id}>
-                {nuevoDia && <div style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8", letterSpacing: 0.5, textTransform: "uppercase", padding: "14px 0 6px" }}>{dia(r.creado_en)}</div>}
-                <div style={{ display: "flex", gap: 12, padding: "10px 0", borderTop: "1px solid #F1F5F9" }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: "#475569", width: 44, flexShrink: 0, paddingTop: 1 }}>{hora(r.creado_en)}</div>
+                {nuevoDia && <div style={{ fontSize: 11, fontWeight: 700, color: "var(--mg-text-4)", letterSpacing: 0.5, textTransform: "uppercase", padding: "14px 0 6px" }}>{dia(r.creado_en)}</div>}
+                <div style={{ display: "flex", gap: 12, padding: "10px 0", borderTop: "1px solid var(--mg-surface-3)" }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "var(--mg-text-2)", width: 44, flexShrink: 0, paddingTop: 1 }}>{hora(r.creado_en)}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, color: "#1A2B4A" }}>
+                    <div style={{ fontSize: 13, color: "var(--mg-text)" }}>
                       <strong>{r.usuario_nombre || "—"}</strong>{" "}
-                      <span style={{ color: COLOR_ACCION[r.accion] || "#475569", fontWeight: 600 }}>{r.accion}</span>{" "}
-                      <span style={{ fontSize: 11, color: "#475569", background: "#F1F5F9", borderRadius: 4, padding: "1px 6px" }}>{TABLAS_HISTORIAL[r.tabla] || r.tabla}</span>
-                      {r.obra && <span style={{ color: "#64748B" }}> · {r.obra}</span>}
+                      <span style={{ color: COLOR_ACCION[r.accion] || "var(--mg-text-2)", fontWeight: 600 }}>{r.accion}</span>{" "}
+                      <span style={{ fontSize: 11, color: "var(--mg-text-2)", background: "var(--mg-surface-3)", borderRadius: 4, padding: "1px 6px" }}>{TABLAS_HISTORIAL[r.tabla] || r.tabla}</span>
+                      {r.obra && <span style={{ color: "var(--mg-text-3)" }}> · {r.obra}</span>}
                     </div>
-                    {renglones.map((l, j) => <div key={j} style={{ fontSize: 12, color: "#475569", marginTop: 3, overflowWrap: "anywhere" }}>{l}</div>)}
+                    {renglones.map((l, j) => <div key={j} style={{ fontSize: 12, color: "var(--mg-text-2)", marginTop: 3, overflowWrap: "anywhere" }}>{l}</div>)}
                   </div>
                 </div>
               </div>
@@ -100,7 +100,7 @@ export function HistorialModule() {
           })}
         </div>
       )}
-      {hayMas && <button disabled={cargando} onClick={() => cargar(true)} style={{ width: "100%", marginTop: 12, padding: "10px 0", background: "#ffffff", border: "1px solid #E2E8F0", borderRadius: 8, color: "#2563EB", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{cargando ? "Cargando…" : "Ver más"}</button>}
+      {hayMas && <button disabled={cargando} onClick={() => cargar(true)} style={{ width: "100%", marginTop: 12, padding: "10px 0", background: "var(--mg-surface)", border: "1px solid var(--mg-line)", borderRadius: 8, color: "var(--mg-accent)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{cargando ? "Cargando…" : "Ver más"}</button>}
     </div>
   );
 }

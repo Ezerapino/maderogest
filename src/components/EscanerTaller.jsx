@@ -118,13 +118,13 @@ export function EscanerTaller({ sesion, onAbrir }) {
     } catch (e) { mostrar({ tipo: "error", titulo: "NO SE PUDO DESHACER", detalle: e.message || String(e) }, 10); }
   }
 
-  const colores = { ok: ["#059669", "#ECFDF5"], aviso: ["#D97706", "#FFFBEB"], error: ["#DC2626", "#FEF2F2"] };
+  const colores = { ok: ["var(--mg-ok)", "var(--mg-ok-soft)"], aviso: ["var(--mg-warn)", "var(--mg-warn-soft)"], error: ["var(--mg-bad)", "var(--mg-bad-soft)"] };
   const [color, fondo] = colores[cartel?.tipo] || colores.ok;
   const btn = { padding: "12px 22px", borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: "pointer", fontFamily: "'Inter', sans-serif" };
 
   return <>
     {pendientes > 0 && (
-      <div role="status" style={{ position: "fixed", left: 16, bottom: 16, zIndex: 900, padding: "8px 14px", borderRadius: 99, background: "#D97706", color: "#fff", fontSize: 13, fontWeight: 700, boxShadow: "0 4px 14px rgba(15,23,42,0.25)" }}>
+      <div role="status" style={{ position: "fixed", left: 16, bottom: 16, zIndex: 900, padding: "8px 14px", borderRadius: 99, background: "var(--mg-warn)", color: "var(--mg-on-ink)", fontSize: 13, fontWeight: 700, boxShadow: "0 4px 14px rgba(15,23,42,0.25)" }}>
         <Icono n="alerta" /> {pendientes} escaneo{pendientes === 1 ? "" : "s"} sin enviar (falta internet)
       </div>
     )}
@@ -133,12 +133,12 @@ export function EscanerTaller({ sesion, onAbrir }) {
         <div role="alert" onClick={e => e.stopPropagation()} style={{ background: fondo, border: `4px solid ${color}`, borderRadius: 18, padding: "28px 32px", width: "100%", maxWidth: 640, textAlign: "center", boxShadow: "0 24px 60px rgba(15,23,42,0.35)", fontFamily: "'Inter', sans-serif" }}>
           <div style={{ fontSize: 56, color, lineHeight: 1 }}><Icono n={cartel.tipo === "ok" ? "checkCirculo" : cartel.tipo === "aviso" ? "alertaCirculo" : "cerrar"} tam={56} /></div>
           <div style={{ fontFamily: "'Sora', sans-serif", fontSize: 34, fontWeight: 800, color, textTransform: "uppercase", marginTop: 10, lineHeight: 1.15 }}>{cartel.titulo}</div>
-          {cartel.obra && <div style={{ fontSize: 24, fontWeight: 700, color: "#1A2B4A", marginTop: 10, textTransform: "uppercase" }}>{cartel.obra}</div>}
-          {cartel.linea && <div style={{ fontSize: 22, color: "#334155", marginTop: 6 }}>{cartel.linea}</div>}
-          {cartel.detalle && <div style={{ fontSize: 17, color: "#334155", marginTop: 12 }}>{cartel.detalle}</div>}
+          {cartel.obra && <div style={{ fontSize: 24, fontWeight: 700, color: "var(--mg-text)", marginTop: 10, textTransform: "uppercase" }}>{cartel.obra}</div>}
+          {cartel.linea && <div style={{ fontSize: 22, color: "var(--mg-text-2)", marginTop: 6 }}>{cartel.linea}</div>}
+          {cartel.detalle && <div style={{ fontSize: 17, color: "var(--mg-text-2)", marginTop: 12 }}>{cartel.detalle}</div>}
           <div style={{ display: "flex", gap: 10, justifyContent: "center", marginTop: 22, flexWrap: "wrap" }}>
-            {cartel.resultado && <button onClick={deshacer} style={{ ...btn, background: "#fff", border: "1px solid #CBD5E1", color: "#475569" }}><Icono n="deshacer" /> Deshacer (fue un error)</button>}
-            <button onClick={() => setCartel(null)} style={{ ...btn, background: color, border: "none", color: "#fff" }}>OK</button>
+            {cartel.resultado && <button onClick={deshacer} style={{ ...btn, background: "var(--mg-surface)", border: "1px solid var(--mg-line-strong)", color: "var(--mg-text-2)" }}><Icono n="deshacer" /> Deshacer (fue un error)</button>}
+            <button onClick={() => setCartel(null)} style={{ ...btn, background: color, border: "none", color: "var(--mg-on-ink)" }}>OK</button>
           </div>
         </div>
       </div>

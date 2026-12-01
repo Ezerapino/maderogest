@@ -5,10 +5,10 @@ import { CerrarConAtras } from "../lib/atras.js";
 import { Icono } from "./Icono.jsx";
 
 const AVISO_COLORES = {
-  ok:    { fondo: "#ECFDF5", borde: "#A7F3D0", texto: "#065F46", icono: "checkCirculo" },
-  error: { fondo: "#FEF2F2", borde: "#FECACA", texto: "#991B1B", icono: "alertaCirculo" },
-  aviso: { fondo: "#FFFBEB", borde: "#FDE68A", texto: "#92400E", icono: "alerta" },
-  info:  { fondo: "#EFF6FF", borde: "#BFDBFE", texto: "#1E3A8A", icono: "alertaCirculo" },
+  ok:    { fondo: "var(--mg-ok-soft)", borde: "var(--mg-ok-line)", texto: "var(--mg-ok-strong)", icono: "checkCirculo" },
+  error: { fondo: "var(--mg-bad-soft)", borde: "var(--mg-bad-line)", texto: "var(--mg-bad-strong)", icono: "alertaCirculo" },
+  aviso: { fondo: "var(--mg-warn-soft)", borde: "var(--mg-warn-line)", texto: "var(--mg-warn-strong)", icono: "alerta" },
+  info:  { fondo: "var(--mg-accent-soft)", borde: "var(--mg-accent-line)", texto: "var(--mg-accent-strong)", icono: "alertaCirculo" },
 };
 
 export function Avisos() {
@@ -52,20 +52,20 @@ export function Avisos() {
       {pregunta && (
         <div onClick={() => responder(false)} className="modal-fondo modal-centrado" style={{ position:"fixed", inset:0, zIndex:2100, background:"rgba(15,23,42,0.45)", display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
           <CerrarConAtras onClose={() => responder(false)} />
-          <div onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" style={{ width:"100%", maxWidth:420, background:"#fff", borderRadius:14, padding:22, boxShadow:"0 20px 50px rgba(15,23,42,0.25)", fontFamily:fuente, color:"#1A2B4A" }}>
+          <div onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" style={{ width:"100%", maxWidth:420, background:"var(--mg-surface)", borderRadius:14, padding:22, boxShadow:"0 20px 50px rgba(15,23,42,0.25)", fontFamily:fuente, color:"var(--mg-text)" }}>
             <div style={{ fontSize:14, lineHeight:1.55, whiteSpace:"pre-line" }}>{pregunta.texto}</div>
             {pregunta.opciones ? (
               <div style={{ display:"flex", flexDirection:"column", gap:8, marginTop:18 }}>
                 {pregunta.opciones.map((o, i) => (
                   <button key={o.valor} autoFocus={i === 0} onClick={() => { pregunta.resolver(o.valor); setPregunta(null); }}
-                    style={{ padding:"10px 14px", background: i === 0 ? "#1A2B4A" : "#ffffff", border:"1px solid #1A2B4A", borderRadius:8, color: i === 0 ? "#fff" : "#1A2B4A", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:fuente, textAlign:"left" }}>{o.texto}</button>
+                    style={{ padding:"10px 14px", background: i === 0 ? "var(--mg-text)" : "var(--mg-surface)", border:"1px solid var(--mg-text)", borderRadius:8, color: i === 0 ? "var(--mg-on-ink)" : "var(--mg-text)", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:fuente, textAlign:"left" }}>{o.texto}</button>
                 ))}
-                <button onClick={() => responder(false)} style={{ padding:"9px 14px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#475569", fontSize:13, cursor:"pointer", fontFamily:fuente }}>Cancelar</button>
+                <button onClick={() => responder(false)} style={{ padding:"9px 14px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text-2)", fontSize:13, cursor:"pointer", fontFamily:fuente }}>Cancelar</button>
               </div>
             ) : (
             <div style={{ display:"flex", justifyContent:"flex-end", gap:8, marginTop:20 }}>
-              <button onClick={() => responder(false)} style={{ padding:"9px 16px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#475569", fontSize:13, fontWeight:500, cursor:"pointer", fontFamily:fuente }}>Cancelar</button>
-              <button autoFocus onClick={() => responder(true)} style={{ padding:"9px 16px", background:pregunta.peligro ? "#DC2626" : "#1A2B4A", border:"none", borderRadius:8, color:"#fff", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:fuente }}>{pregunta.boton}</button>
+              <button onClick={() => responder(false)} style={{ padding:"9px 16px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text-2)", fontSize:13, fontWeight:500, cursor:"pointer", fontFamily:fuente }}>Cancelar</button>
+              <button autoFocus onClick={() => responder(true)} style={{ padding:"9px 16px", background:pregunta.peligro ? "var(--mg-bad)" : "var(--mg-text)", border:"none", borderRadius:8, color:"var(--mg-on-ink)", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:fuente }}>{pregunta.boton}</button>
             </div>
             )}
           </div>

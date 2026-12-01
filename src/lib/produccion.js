@@ -100,9 +100,9 @@ export function estadoEntrega(e) {
   return { status: getStatus(d, e.estado), label: d < 0 ? `Vencida hace ${-d} d` : d === 0 ? "Hoy" : `${d} día${d !== 1 ? "s" : ""}` };
 }
 export const SC_ENTREGA = {
-  urgent: { bg: "#FEF2F2", text: "#DC2626", border: "#FECACA" }, vencida: { bg: "#FEF2F2", text: "#DC2626", border: "#FECACA" },
-  warning: { bg: "#FFFBEB", text: "#D97706", border: "#FDE68A" }, ok: { bg: "#ECFDF5", text: "#059669", border: "#A7F3D0" },
-  done: { bg: "#F8FAFC", text: "#64748B", border: "#E2E8F0" },
+  urgent: { bg: "var(--mg-bad-soft)", text: "var(--mg-bad)", border: "var(--mg-bad-line)" }, vencida: { bg: "var(--mg-bad-soft)", text: "var(--mg-bad)", border: "var(--mg-bad-line)" },
+  warning: { bg: "var(--mg-warn-soft)", text: "var(--mg-warn)", border: "var(--mg-warn-line)" }, ok: { bg: "var(--mg-ok-soft)", text: "var(--mg-ok)", border: "var(--mg-ok-line)" },
+  done: { bg: "var(--mg-surface-2)", text: "var(--mg-text-3)", border: "var(--mg-line)" },
 };
 // En qué etapa está una obra de producción, para mostrarlo en la tarjeta sin abrirla
 export function etapaActual(o) {
@@ -120,8 +120,8 @@ export const PRIORIDAD_ESTADO = { vencida: 0, urgent: 1, warning: 2, ok: 3, done
 
 // ─── FICHA DE OBRA (todo lo de una obra en una página, y se edita desde acá) ──
 export const ESTACION_COLORES = {
-  done:    { bg: "#ECFDF5", text: "#059669", border: "#A7F3D0", label: "Completada" },
-  active:  { bg: "#FFFBEB", text: "#D97706", border: "#FDE68A", label: "En progreso" },
-  blocked: { bg: "#FEF2F2", text: "#DC2626", border: "#FECACA", label: "Bloqueada" },
-  pending: { bg: "#F8FAFC", text: "#94A3B8", border: "#E2E8F0", label: "Pendiente" },
+  done:    { bg: "var(--mg-ok-soft)", text: "var(--mg-ok)", border: "var(--mg-ok-line)", label: "Completada" },
+  active:  { bg: "var(--mg-warn-soft)", text: "var(--mg-warn)", border: "var(--mg-warn-line)", label: "En progreso" },
+  blocked: { bg: "var(--mg-bad-soft)", text: "var(--mg-bad)", border: "var(--mg-bad-line)", label: "Bloqueada" },
+  pending: { bg: "var(--mg-surface-2)", text: "var(--mg-text-4)", border: "var(--mg-line)", label: "Pendiente" },
 };

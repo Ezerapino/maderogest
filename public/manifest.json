@@ -4,8 +4,8 @@
   "description": "Gestión de obras - Fábrica de Muebles",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f0a04",
-  "theme_color": "#1a0e00",
+  "background_color": "#111318",
+  "theme_color": "#111318",
   "orientation": "any",
   "icons": [
     {

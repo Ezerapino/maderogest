@@ -1,16 +1,58 @@
 @import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600&display=swap');
 
+/* ─── Colores (tema) ────────────────────────────────────────────────────────
+   Toda la interfaz usa estas variables. El modo oscuro solo cambia sus valores (html[data-tema="oscuro"]);
+   el tema lo elige cada usuario en su menú (src/lib/tema.js). Marca AIXA: verde, naranja y celeste del logo.
+   Uso fijo de cada color: ok = verde (completo, a tiempo) · warn = naranja (próximas, en proceso) ·
+   accent = celeste (selección, links) · bad = rojo (urgente, vencida). */
+:root {
+  --aixa-verde: #3BB34A; --aixa-naranja: #F8AB13; --aixa-celeste: #3CC2DA; --aixa-negro: #111318;
+  --mg-franja: linear-gradient(to right, var(--aixa-verde) 0 33.33%, var(--aixa-naranja) 33.33% 66.66%, var(--aixa-celeste) 66.66% 100%);
+
+  --mg-bg: #F3F5F4; --mg-surface: #FFFFFF; --mg-surface-2: #F7F8F8; --mg-surface-3: #ECEFEE;
+  --mg-line: #E1E6E4; --mg-line-strong: #CDD4D1;
+  --mg-text: #15181D; --mg-text-2: #434C58; --mg-text-3: #5E6773; --mg-text-4: #8A939E;
+  --mg-on-ink: #FFFFFF;
+  --mg-accent: #0B7F99; --mg-accent-strong: #08657A; --mg-accent-soft: #E3F6FA; --mg-accent-line: #A9E2EE;
+  --mg-ok: #2E9B3C; --mg-ok-strong: #23802F; --mg-ok-soft: #E8F6EA; --mg-ok-line: #BFE5C4;
+  --mg-warn: #C27C00; --mg-warn-strong: #8F5A00; --mg-warn-soft: #FFF4DC; --mg-warn-line: #F8D98F;
+  --mg-bad: #D93636; --mg-bad-strong: #A32424; --mg-bad-soft: #FDECEC; --mg-bad-line: #F6C2C2;
+  --mg-violeta: #7C3AED; --mg-violeta-soft: #F5F3FF; --mg-violeta-line: #DDD6FE;
+  --mg-sombra: 0 1px 2px rgba(17,19,24,.05), 0 4px 14px rgba(17,19,24,.05);
+  color-scheme: light;
+}
+html[data-tema="oscuro"] {
+  --mg-bg: #0E1013; --mg-surface: #161A1F; --mg-surface-2: #1C2127; --mg-surface-3: #252B33;
+  --mg-line: #2A3038; --mg-line-strong: #3A424C;
+  --mg-text: #ECEFF2; --mg-text-2: #BAC2CB; --mg-text-3: #98A1AC; --mg-text-4: #747D88;
+  --mg-on-ink: #111318;
+  --mg-accent: #4FD0E6; --mg-accent-strong: #7FDDEE; --mg-accent-soft: #10343B; --mg-accent-line: #1C5763;
+  --mg-ok: #5BCB68; --mg-ok-strong: #7DDA88; --mg-ok-soft: #142A18; --mg-ok-line: #24502C;
+  --mg-warn: #FFBE3D; --mg-warn-strong: #FFD27A; --mg-warn-soft: #33270C; --mg-warn-line: #5C4512;
+  --mg-bad: #FF6B6B; --mg-bad-strong: #FF9B9B; --mg-bad-soft: #3A1616; --mg-bad-line: #632525;
+  --mg-violeta: #B79CFF; --mg-violeta-soft: #241B3A; --mg-violeta-line: #43356B;
+  --mg-sombra: 0 1px 2px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.25);
+  color-scheme: dark;
+}
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body, #root { width: 100%; min-height: 100vh; }
 body {
-  background: #F4F6F9;
-  color: #1A2B4A;
+  background: var(--mg-bg);
+  color: var(--mg-text);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
 }
+/* Al cambiar de tema, los colores pasan suave (sin animar si el sistema pide menos movimiento) */
+@media (prefers-reduced-motion: no-preference) {
+  body, header, main, .modal-caja { transition: background-color .2s ease, border-color .2s ease, color .2s ease; }
+}
 
-::-webkit-scrollbar { width: 5px; }
-::-webkit-scrollbar-track { background: #F4F6F9; }
-::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 10px; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--mg-bg); }
+::-webkit-scrollbar-thumb { background: var(--mg-line-strong); border-radius: 10px; }
+
+/* Contenido armado con sus propios colores (informe de obra, como sale por mail): siempre sobre hoja blanca */
+.hoja-clara { background: #FFFFFF; color: #1E293B; border-radius: 10px; padding: 16px; color-scheme: light; }
 input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.5; cursor: pointer; }
 
 @keyframes fadeUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
@@ -18,17 +60,62 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.5; cursor: po
 @keyframes subirHoja { from { transform:translateY(24px); opacity:.6; } to { transform:translateY(0); opacity:1; } }
 
 /* Foco visible al moverse con el teclado (sin marcar el clic del mouse) */
-button:focus-visible, a:focus-visible, [role="button"]:focus-visible { outline: 2px solid #2563EB; outline-offset: 2px; }
+button:focus-visible, a:focus-visible, [role="button"]:focus-visible { outline: 2px solid var(--mg-accent); outline-offset: 2px; }
 button:disabled { cursor: not-allowed; }
 
-.obra-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(26,43,74,0.10) !important; border-color: #93C5FD !important; }
-.obra-card { transition: all 0.18s ease; }
-.btn-icon:hover { background: #EFF6FF !important; }
-.filter-btn:hover { background: #EFF6FF !important; }
+.obra-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(17,19,24,0.12) !important; border-color: var(--mg-accent-line) !important; }
+.obra-card { transition: all 0.18s ease; box-shadow: var(--mg-sombra); }
+.btn-icon:hover { background: var(--mg-accent-soft) !important; }
+.filter-btn:hover { background: var(--mg-accent-soft) !important; }
 
-input:focus { border-color: #2563EB !important; box-shadow: 0 0 0 3px rgba(37,99,235,0.08) !important; }
-select:focus { border-color: #2563EB !important; }
-textarea:focus { border-color: #2563EB !important; }
+input:focus { border-color: var(--mg-accent) !important; box-shadow: 0 0 0 3px var(--mg-accent-soft) !important; }
+select:focus { border-color: var(--mg-accent) !important; }
+textarea:focus { border-color: var(--mg-accent) !important; }
+::placeholder { color: var(--mg-text-4); opacity: 1; }
+
+/* ─── Encabezado: franja de la marca y pestañas con el color de cada sección ─── */
+.app-encabezado::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--mg-franja); pointer-events: none; }
+.app-tab:not(.activa):hover { background: var(--mg-surface) !important; color: var(--mg-text) !important; }
+.app-tab-punto { width: 7px; height: 7px; border-radius: 50%; background: var(--tab-color); flex-shrink: 0; }
+@media (min-width: 761px) {
+  .app-tab.activa::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -4px; height: 3px; border-radius: 3px; background: var(--tab-color); }
+}
+
+/* Menú del usuario (tema, usuarios, salir) */
+.menu-usuario { position: absolute; right: 0; top: calc(100% + 8px); z-index: 300; width: 250px; background: var(--mg-surface); border: 1px solid var(--mg-line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.18); padding: 10px; display: grid; gap: 8px; animation: fadeUp .14s ease-out; }
+.menu-usuario .titulo-menu { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--mg-text-4); text-transform: uppercase; padding: 2px 4px 0; }
+.selector-tema { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; background: var(--mg-surface-2); border: 1px solid var(--mg-line); border-radius: 10px; padding: 3px; }
+.selector-tema button { display: grid; justify-items: center; gap: 3px; padding: 7px 0 6px; border: 0; border-radius: 8px; background: transparent; color: var(--mg-text-3); font: 600 11.5px 'Inter', sans-serif; cursor: pointer; }
+.selector-tema button[aria-pressed="true"] { background: var(--mg-surface); color: var(--mg-text); box-shadow: var(--mg-sombra); }
+.menu-usuario .item-menu { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: transparent; color: var(--mg-text-2); font: 500 13px 'Inter', sans-serif; cursor: pointer; text-align: left; }
+.menu-usuario .item-menu:hover { background: var(--mg-surface-2); color: var(--mg-text); }
+.menu-usuario hr { border: 0; border-top: 1px solid var(--mg-line); margin: 0 2px; }
+
+/* ─── Ingreso ─── */
+.ingreso { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); background: var(--mg-surface); }
+.ingreso-marca { position: relative; background: var(--aixa-negro); color: #FFFFFF; padding: 48px 56px; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; overflow: hidden; }
+.ingreso-marca::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 18px; background: linear-gradient(to bottom, var(--aixa-verde) 0 33.33%, var(--aixa-naranja) 33.33% 66.66%, var(--aixa-celeste) 66.66% 100%); }
+.ingreso-marca img { width: 96px; height: 96px; border-radius: 4px; }
+.ingreso-marca h1 { font-family: 'Sora', sans-serif; font-size: clamp(26px, 3.2vw, 38px); font-weight: 800; letter-spacing: -.02em; line-height: 1.12; margin-top: 32px; max-width: 14ch; text-wrap: balance; }
+.ingreso-marca p { color: #A9B1BB; margin-top: 14px; max-width: 38ch; font-size: 15px; line-height: 1.55; }
+.ingreso-modulos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+.ingreso-modulos span { font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 99px; border: 1px solid #2C313A; color: #D5DAE0; display: inline-flex; gap: 7px; align-items: center; }
+.ingreso-modulos span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.ingreso-pie { font-size: 12px; color: #6F7883; }
+.ingreso-form { position: relative; display: flex; align-items: center; justify-content: center; padding: 48px 32px; background: var(--mg-surface); }
+.ingreso-caja { width: 100%; max-width: 380px; display: grid; gap: 18px; }
+.ingreso-tema { position: absolute; top: 16px; right: 16px; }
+@media (max-width: 860px) {
+  .ingreso { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .ingreso-marca { padding: 28px 24px 34px; padding-top: calc(28px + env(safe-area-inset-top)); gap: 0; }
+  .ingreso-marca::after { top: auto; left: 0; width: auto; height: 8px; background: var(--mg-franja); }
+  .ingreso-marca img { width: 64px; height: 64px; }
+  .ingreso-marca h1 { font-size: 24px; margin-top: 18px; }
+  .ingreso-marca p { font-size: 14px; }
+  .ingreso-modulos, .ingreso-pie { display: none; }
+  .ingreso-form { align-items: flex-start; padding: 28px 20px 40px; }
+  .ingreso-tema { top: 12px; right: 12px; }
+}
 
 /* ─── Celular ───────────────────────────────────────────────────────────────
    Los estilos de la app van inline, así que acá se pisan con !important.
@@ -50,19 +137,22 @@ textarea:focus { border-color: #2563EB !important; }
   .app-main { padding: 16px 12px calc(92px + env(safe-area-inset-bottom)) !important; }
 
   /* Debajo de las ventanas (z-index 200 o más) para no taparlas */
+  .app-encabezado::after { height: 2px; }
+  .app-tab-punto { display: none; }
   .app-tabs {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 150;
-    background: #ffffff !important; border-radius: 0 !important; border-top: 1px solid #E2E8F0;
+    background: var(--mg-surface) !important; border-radius: 0 !important; border-top: 1px solid var(--mg-line);
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom)) !important; gap: 0 !important;
     box-shadow: 0 -4px 16px rgba(26, 43, 74, 0.06);
   }
   .app-tab {
     flex: 1 1 auto; min-width: 0; padding: 6px 2px !important; border-radius: 10px !important;
     display: flex; flex-direction: column; align-items: center; gap: 2px;
-    background: transparent !important; color: #64748B !important;
+    background: transparent !important; color: var(--mg-text-3) !important;
     font-size: 10px !important; letter-spacing: 0 !important;
   }
-  .app-tab.activa { color: var(--tab-color) !important; background: #F1F5F9 !important; font-weight: 700 !important; }
+  .app-tab.activa { color: var(--mg-text) !important; background: var(--mg-surface-3) !important; font-weight: 700 !important; }
+  .app-tab.activa .app-tab-icono { color: var(--tab-color); }
   .app-tab-icono { line-height: 0; }
   .app-tab-icono svg { width: 21px !important; height: 21px !important; }
   .app-tab.activa .app-tab-icono svg { stroke-width: 2.4; }
@@ -76,7 +166,7 @@ textarea:focus { border-color: #2563EB !important; }
   .modal-fondo:not(.modal-centrado) { align-items: flex-end !important; padding: 0 !important; overflow: hidden !important; }
   .modal-fondo:not(.modal-centrado) > .modal-caja {
     max-width: 100% !important; width: 100% !important; max-height: 92dvh !important; overflow-y: auto !important;
-    border-radius: 16px 16px 0 0 !important; border-bottom: env(safe-area-inset-bottom) solid #fff;
+    border-radius: 16px 16px 0 0 !important; border-bottom: env(safe-area-inset-bottom) solid var(--mg-surface);
     animation: subirHoja .18s ease-out;
   }
 

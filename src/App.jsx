@@ -3,6 +3,7 @@ import { Avisos } from "./components/Avisos.jsx";
 import { EscanerTaller } from "./components/EscanerTaller.jsx";
 import { Icono } from "./components/Icono.jsx";
 import { Login } from "./components/Login.jsx";
+import { MenuUsuario } from "./components/MenuUsuario.jsx";
 import { cerrarSesion, getMantenimientoPendientes, getMateriales, getProduccionResumen, getObras, getProyectos, getSesion, patchEntregas, sincronizarPanol, supabase, upsertProyecto, vinculoEntregas } from "./lib/datos.js";
 import { LOGO_AIXA, diasRestantes, uid } from "./lib/formato.js";
 import { EMAIL_HISTORIAL } from "./lib/historial.js";
@@ -137,39 +138,40 @@ function Aplicacion() {
   const alertCount = urgentes.length + proximas.length;
 
   if (cargando) return (
-    <div style={{ minHeight:"100vh", background:"#F4F6F9", display:"flex", alignItems:"center", justifyContent:"center", flexDirection:"column", gap:12 }}>
+    <div style={{ minHeight:"100vh", background:"var(--mg-bg)", display:"flex", alignItems:"center", justifyContent:"center", flexDirection:"column", gap:12 }}>
       <img src={LOGO_AIXA} alt="Aixa" style={{ height:56, borderRadius:6, opacity:0.7 }} />
-      <div style={{ fontFamily:"'Inter', sans-serif", color:"#94A3B8", fontSize:13 }}>Cargando...</div>
+      <div style={{ fontFamily:"'Inter', sans-serif", color:"var(--mg-text-4)", fontSize:13 }}>Cargando...</div>
     </div>
   );
   if (!sesion) return <Login onLogin={handleLogin} />;
 
   return (
-    <div style={{ minHeight:"100vh", background:"#F4F6F9", fontFamily:"'Inter', sans-serif", color:"#1A2B4A" }}>
+    <div style={{ minHeight:"100vh", background:"var(--mg-bg)", fontFamily:"'Inter', sans-serif", color:"var(--mg-text)" }}>
 
       {/* HEADER */}
-      <header className="app-encabezado" style={{ position:"sticky", top:0, zIndex:100, background:"#ffffff", borderBottom:"1px solid #E8ECF0", padding:"0 24px", height:60, display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+      <header className="app-encabezado" style={{ position:"sticky", top:0, zIndex:100, boxShadow:"0 1px 0 rgba(0,0,0,0.02)", background:"var(--mg-surface)", borderBottom:"1px solid var(--mg-line)", padding:"0 24px", height:60, display:"flex", alignItems:"center", justifyContent:"space-between" }}>
         <div style={{ display:"flex", alignItems:"center", gap:16 }}>
-          <img src={LOGO_AIXA} alt="Obras Grupo Aixa S.A." style={{ height:40, borderRadius:6 }} />
+          <img src={LOGO_AIXA} alt="Obras Grupo Aixa S.A." style={{ height:38, borderRadius:4 }} />
 
           {/* TABS (en el celular pasan a una barra fija abajo, ver index.css) */}
-          <nav className="app-tabs" style={{ display:"flex", gap:2, background:"#F1F5F9", borderRadius:10, padding:3 }}>
+          <nav className="app-tabs" style={{ display:"flex", gap:2, background:"var(--mg-surface-3)", borderRadius:10, padding:3 }}>
             {[
-              { id:"entregas",    icono:"camion", nombre:"Entregas",             corto:"Entregas",   ver:true },
-              { id:"aceptadas",   icono:"carpeta", nombre:"Obras Aceptadas",      corto:"Aceptadas",  ver:true },
-              { id:"avance",      icono:"fabrica", nombre:"Avance de Producción", corto:"Producción", ver:canSeeAvanceProduccion },
-              { id:"avance_obra", icono:"casa", nombre:"Avance de Obra",       corto:"Obra",       ver:canSeeAvanceObra },
-              { id:"materiales",  icono:"madera", nombre:"Materiales",           corto:"Materiales", ver:canSeeMateriales, color:"#0F766E", alertas:matAlertCount, alertaTitulo:`${matAlertCount} obra(s) con entrega próxima y materiales faltantes` },
-              { id:"mantenimiento", icono:"llave", nombre:"Mantenimiento planta", corto:"Planta", ver:canSeeMantenimiento, color:"#B45309", alertas:mantAlertCount, alertaTitulo:`${mantAlertCount} tarea(s) de mantenimiento con más de ${DIAS_ALERTA_MANTENIMIENTO} días sin hacer` },
+              { id:"entregas",    icono:"camion", nombre:"Entregas",             corto:"Entregas",   ver:true, color:"var(--aixa-celeste)" },
+              { id:"aceptadas",   icono:"carpeta", nombre:"Obras Aceptadas",      corto:"Aceptadas",  ver:true, color:"var(--mg-text-4)" },
+              { id:"avance",      icono:"fabrica", nombre:"Avance de Producción", corto:"Producción", ver:canSeeAvanceProduccion, color:"var(--aixa-naranja)" },
+              { id:"avance_obra", icono:"casa", nombre:"Avance de Obra",       corto:"Obra",       ver:canSeeAvanceObra, color:"var(--mg-accent-strong)" },
+              { id:"materiales",  icono:"madera", nombre:"Materiales",           corto:"Materiales", ver:canSeeMateriales, color:"var(--aixa-verde)", alertas:matAlertCount, alertaTitulo:`${matAlertCount} obra(s) con entrega próxima y materiales faltantes` },
+              { id:"mantenimiento", icono:"llave", nombre:"Mantenimiento planta", corto:"Planta", ver:canSeeMantenimiento, color:"var(--mg-warn-strong)", alertas:mantAlertCount, alertaTitulo:`${mantAlertCount} tarea(s) de mantenimiento con más de ${DIAS_ALERTA_MANTENIMIENTO} días sin hacer` },
             ].filter(t => t.ver).map(t => {
               const activa = activeTab === t.id;
               return (
                 <button key={t.id} onClick={() => setActiveTab(t.id)} className={activa ? "app-tab activa" : "app-tab"} aria-current={activa ? "page" : undefined}
-                  style={{ "--tab-color": t.color || "#1A2B4A", position:"relative", display:"inline-flex", alignItems:"center", gap:6, padding:"7px 18px", borderRadius:8, border:"none", background: activa ? (t.color || "#1A2B4A") : "transparent", color: activa ? "#ffffff" : "#64748B", fontFamily:"'Sora', sans-serif", fontSize:12, fontWeight: activa ? 700 : 500, cursor:"pointer", transition:"all 0.15s", letterSpacing:0.3 }}>
+                  style={{ "--tab-color": t.color, position:"relative", display:"inline-flex", alignItems:"center", gap:7, padding:"7px 16px", borderRadius:8, border:"none", background: activa ? "var(--mg-surface)" : "transparent", boxShadow: activa ? "var(--mg-sombra)" : "none", color: activa ? "var(--mg-text)" : "var(--mg-text-3)", fontFamily:"'Sora', sans-serif", fontSize:12, fontWeight: activa ? 700 : 500, cursor:"pointer", transition:"all 0.15s", letterSpacing:0.3 }}>
+                  <span className="app-tab-punto" aria-hidden="true" />
                   <span className="app-tab-icono"><Icono n={t.icono} tam={15} /></span><span className="app-tab-nombre">{t.nombre}</span><span className="app-tab-corto">{t.corto}</span>
                   {t.alertas > 0 && (
                     <span className="app-tab-alerta" title={t.alertaTitulo}
-                      style={{ marginLeft:6, background:"#DC2626", color:"#fff", borderRadius:99, padding:"1px 7px", fontSize:10, fontWeight:700 }}>{t.alertas}</span>
+                      style={{ marginLeft:6, background:"var(--mg-bad)", color:"var(--mg-on-ink)", borderRadius:99, padding:"1px 7px", fontSize:10, fontWeight:700 }}>{t.alertas}</span>
                   )}
                 </button>
               );
@@ -180,32 +182,23 @@ function Aplicacion() {
         <div style={{ display:"flex", alignItems:"center", gap:6 }}>
           {canSeeHistorial && (
             <button onClick={() => setActiveTab("historial")} className="btn-icon" title="Historial de modificaciones"
-              style={{ background: activeTab === "historial" ? "#1A2B4A" : "transparent", border:"1px solid #E8ECF0", borderRadius:8, width:38, height:38, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", color: activeTab === "historial" ? "#ffffff" : "#475569" }}><Icono n="historial" tam={17} /></button>
+              style={{ background: activeTab === "historial" ? "var(--mg-text)" : "transparent", border:"1px solid var(--mg-line)", borderRadius:8, width:38, height:38, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", color: activeTab === "historial" ? "var(--mg-on-ink)" : "var(--mg-text-2)" }}><Icono n="historial" tam={17} /></button>
           )}
 
           {/* WhatsApp */}
           <button onClick={() => setShowWA(true)} className="btn-icon" title="WhatsApp"
-            style={{ position:"relative", background:"transparent", border:"1px solid #E8ECF0", borderRadius:8, width:38, height:38, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
+            style={{ position:"relative", background:"transparent", border:"1px solid var(--mg-line)", borderRadius:8, width:38, height:38, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#25D366" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-            {alertCount > 0 && <div style={{ position:"absolute", top:6, right:6, background:"#22C55E", borderRadius:"50%", width:7, height:7 }} />}
+            {alertCount > 0 && <div style={{ position:"absolute", top:6, right:6, background:"var(--mg-ok)", borderRadius:"50%", width:7, height:7 }} />}
           </button>
 
-          <div style={{ width:1, height:24, background:"#E8ECF0", margin:"0 4px" }} />
+          <div style={{ width:1, height:24, background:"var(--mg-line)", margin:"0 4px" }} />
 
-          {/* User */}
-          <div onClick={isAdmin ? () => setShowUsuarios(true) : undefined}
-            style={{ display:"flex", alignItems:"center", gap:8, padding:"6px 12px 6px 8px", background:"#F8FAFC", border:"1px solid #E8ECF0", borderRadius:8, cursor: isAdmin ? "pointer" : "default" }}>
-            <div style={{ width:26, height:26, borderRadius:6, background: isAdmin ? "#1A2B4A" : isFinanzas ? "#7C3AED" : isArquitecto ? "#B45309" : "#0F766E", display:"flex", alignItems:"center", justifyContent:"center" }}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            </div>
-            <span className="solo-escritorio" style={{ fontSize:13, color:"#1A2B4A", fontWeight:500 }}>{sesion.nombre.split(" ")[0]}</span>
-            {isAdmin && <span className="solo-escritorio" style={{ fontSize:10, color:"#1A2B4A", background:"#EFF6FF", border:"1px solid #DBEAFE", borderRadius:4, padding:"1px 6px", fontWeight:600 }}>ADMIN</span>}
-            {isFinanzas && <span className="solo-escritorio" style={{ fontSize:10, color:"#7C3AED", background:"#F5F3FF", border:"1px solid #DDD6FE", borderRadius:4, padding:"1px 6px", fontWeight:600 }}>FINANZAS</span>}
-            {isArquitecto && <span className="solo-escritorio" style={{ fontSize:10, color:"#92400E", background:"#FEF3C7", border:"1px solid #FDE68A", borderRadius:4, padding:"1px 6px", fontWeight:600 }}>ARQUITECTO</span>}
-          </div>
+          {/* Usuario: menú con el tema (claro / oscuro / sistema), usuarios (admin) y cerrar sesión */}
+          <MenuUsuario sesion={sesion} onUsuarios={isAdmin ? () => setShowUsuarios(true) : null} onSalir={handleLogout} />
 
           <button onClick={handleLogout} title="Cerrar sesión" aria-label="Cerrar sesión" className="boton-salir"
-            style={{ display:"flex", alignItems:"center", gap:6, background:"transparent", border:"1px solid #E8ECF0", borderRadius:8, padding:"7px 14px", color:"#64748B", fontSize:13, fontWeight:500, cursor:"pointer", fontFamily:"'Inter', sans-serif" }}>
+            style={{ display:"flex", alignItems:"center", gap:6, background:"transparent", border:"1px solid var(--mg-line)", borderRadius:8, padding:"7px 14px", color:"var(--mg-text-3)", fontSize:13, fontWeight:500, cursor:"pointer", fontFamily:"'Inter', sans-serif" }}>
             <Icono n="salir" tam={15} /><span className="solo-escritorio">Salir</span>
           </button>
         </div>

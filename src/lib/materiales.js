@@ -4,11 +4,11 @@ import { proximasPorObra } from "./riesgo.js";
 import { entregaDeTanda, tandaEntregada } from "./tandas.js";
 
 export const MATERIAL_ESTADOS = [
-  { id: "pendiente", label: "Falta pedir",   color: "#DC2626" },
-  { id: "pedido",    label: "Pedido",        color: "#D97706" },
-  { id: "parcial",   label: "Llegó parcial", color: "#D97706" },
-  { id: "recibido",  label: "Recibido",      color: "#059669" },
-  { id: "stock",     label: "En stock",      color: "#2563EB" },
+  { id: "pendiente", label: "Falta pedir",   color: "var(--mg-bad)" },
+  { id: "pedido",    label: "Pedido",        color: "var(--mg-warn)" },
+  { id: "parcial",   label: "Llegó parcial", color: "var(--mg-warn)" },
+  { id: "recibido",  label: "Recibido",      color: "var(--mg-ok)" },
+  { id: "stock",     label: "En stock",      color: "var(--mg-accent)" },
 ];
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -22,7 +22,7 @@ export const TERMINACIONES = ["Mate","Brillante","Texturado","Natural","Pintado"
 // "stock" = ya lo tenemos, no hay que pedirlo. El resto son estados de un material a pedir.
 export const ESTADOS_MAT = { stock:"En stock", pendiente:"Falta pedir", pedido:"Pedido – falta recibir", parcial:"Llegó incompleto", recibido:"Recibido" };
 export const ESTADOS_MAT_PEDIR = ["pendiente","pedido","parcial","recibido"];
-export const ESTADO_MAT_COLORS = { stock:{bg:"#F5F3FF",text:"#7C3AED",border:"#DDD6FE"}, pendiente:{bg:"#FFF7ED",text:"#D97706",border:"#FDE68A"}, pedido:{bg:"#EFF6FF",text:"#2563EB",border:"#BFDBFE"}, parcial:{bg:"#FEF2F2",text:"#DC2626",border:"#FECACA"}, recibido:{bg:"#ECFDF5",text:"#059669",border:"#A7F3D0"} };
+export const ESTADO_MAT_COLORS = { stock:{bg:"var(--mg-violeta-soft)",text:"var(--mg-violeta)",border:"var(--mg-violeta-line)"}, pendiente:{bg:"var(--mg-warn-soft)",text:"var(--mg-warn)",border:"var(--mg-warn-line)"}, pedido:{bg:"var(--mg-accent-soft)",text:"var(--mg-accent)",border:"var(--mg-accent-line)"}, parcial:{bg:"var(--mg-bad-soft)",text:"var(--mg-bad)",border:"var(--mg-bad-line)"}, recibido:{bg:"var(--mg-ok-soft)",text:"var(--mg-ok)",border:"var(--mg-ok-line)"} };
 export const DIAS_ALERTA_MAT = 10;
 export const CAMPOS_BUSQUEDA_MAT = ["nombre","tipo","color","terminacion","marca","proveedor","orden_pedido","numero_remito","notas"];
 

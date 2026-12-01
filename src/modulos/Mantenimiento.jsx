@@ -7,15 +7,15 @@ import { DIAS_ALERTA_MANTENIMIENTO, diasDesdeSolicitud, hoyLocal, tareaAtrasada 
 import { CerrarConAtras } from "../lib/atras.js";
 import { Icono } from "../components/Icono.jsx";
 
-const COLOR = "#B45309";
+const COLOR = "var(--mg-warn)";
 const textoHace = d => d < 0 ? (d === -1 ? "mañana" : `dentro de ${-d} días`) : d === 0 ? "hoy" : d === 1 ? "hace 1 día" : `hace ${d} días`;
 // "programada": tarea repetida (o cargada a futuro) que todavía no llegó a su fecha
 const estadoTarea = t => !t.realizada ? (t.fecha_solicitud > hoyLocal() ? "programada" : "hacer") : t.supervisada ? "terminada" : "supervisar";
 
 const PRIORIDADES = {
-  urgente: { label: "Urgente / máquina parada", corto: "Urgente", bg: "#FEF2F2", color: "#DC2626", borde: "#FECACA" },
-  normal: { label: "Normal", corto: "Normal", bg: "#F8FAFC", color: "#475569", borde: "#E2E8F0" },
-  mejora: { label: "Mejora (cuando se pueda)", corto: "Mejora", bg: "#F5F3FF", color: "#6D28D9", borde: "#DDD6FE" },
+  urgente: { label: "Urgente / máquina parada", corto: "Urgente", bg: "var(--mg-bad-soft)", color: "var(--mg-bad)", borde: "var(--mg-bad-line)" },
+  normal: { label: "Normal", corto: "Normal", bg: "var(--mg-surface-2)", color: "var(--mg-text-2)", borde: "var(--mg-line)" },
+  mejora: { label: "Mejora (cuando se pueda)", corto: "Mejora", bg: "var(--mg-violeta-soft)", color: "var(--mg-violeta)", borde: "var(--mg-violeta-line)" },
 };
 const ORDEN_PRIORIDAD = { urgente: 0, normal: 1, mejora: 2 };
 
@@ -140,7 +140,7 @@ export function MantenimientoModule({ sesion }) {
     } catch (e) { avisar(`No se pudo guardar: ${e.message}`, { tipo: "error" }); }
   }
 
-  if (tareas === null) return <div style={{ padding:60, textAlign:"center", color:"#94A3B8", fontSize:13 }}>Cargando tareas...</div>;
+  if (tareas === null) return <div style={{ padding:60, textAlign:"center", color:"var(--mg-text-4)", fontSize:13 }}>Cargando tareas...</div>;
 
   const pendientes = tareas.filter(t => estadoTarea(t) === "hacer");
   const programadas = tareas.filter(t => estadoTarea(t) === "programada");
@@ -166,15 +166,15 @@ export function MantenimientoModule({ sesion }) {
       {/* NÚMEROS */}
       <div className="grid-numeros" style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:14, marginBottom:28 }}>
         {[
-          { num: pendientes.length, label: "Para hacer", color: "#1A2B4A", border: "#E8ECF0", f: "hacer" },
-          { num: atrasadas.length, label: `Atrasadas (+${DIAS_ALERTA_MANTENIMIENTO} días)`, color: "#DC2626", border: atrasadas.length ? "#FECACA" : "#E8ECF0", f: "atrasadas" },
-          { num: porSupervisar.length, label: "Hechas, falta supervisar", color: "#D97706", border: "#E8ECF0", f: "supervisar" },
-          { num: terminadas.length, label: "Terminadas y supervisadas", color: "#059669", border: "#E8ECF0", f: "terminada" },
+          { num: pendientes.length, label: "Para hacer", color: "var(--mg-text)", border: "var(--mg-line)", f: "hacer" },
+          { num: atrasadas.length, label: `Atrasadas (+${DIAS_ALERTA_MANTENIMIENTO} días)`, color: "var(--mg-bad)", border: atrasadas.length ? "var(--mg-bad-line)" : "var(--mg-line)", f: "atrasadas" },
+          { num: porSupervisar.length, label: "Hechas, falta supervisar", color: "var(--mg-warn)", border: "var(--mg-line)", f: "supervisar" },
+          { num: terminadas.length, label: "Terminadas y supervisadas", color: "var(--mg-ok)", border: "var(--mg-line)", f: "terminada" },
         ].map((s, i) => (
           <button key={i} onClick={() => setFiltro(s.f)} title="Ver estas tareas"
-            style={{ background:"#ffffff", border:`1px solid ${s.border}`, borderRadius:12, padding:"20px 20px 18px", textAlign:"left", cursor:"pointer", fontFamily:"'Inter', sans-serif" }}>
+            style={{ background:"var(--mg-surface)", border:`1px solid ${s.border}`, borderRadius:12, padding:"20px 20px 18px", textAlign:"left", cursor:"pointer", fontFamily:"'Inter', sans-serif" }}>
             <div style={{ fontFamily:"'Sora', sans-serif", fontSize:32, fontWeight:800, color:s.color, lineHeight:1 }}>{s.num}</div>
-            <div style={{ fontSize:12, color:"#64748B", fontWeight:500, marginTop:6 }}>{s.label}</div>
+            <div style={{ fontSize:12, color:"var(--mg-text-3)", fontWeight:500, marginTop:6 }}>{s.label}</div>
           </button>
         ))}
       </div>
@@ -182,17 +182,17 @@ export function MantenimientoModule({ sesion }) {
       {/* TÍTULO + FILTROS */}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:12, flexWrap:"wrap", gap:12 }}>
         <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
-          <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:18, fontWeight:700, color:"#1A2B4A", margin:0 }}>Mantenimiento de planta</h2>
+          <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:18, fontWeight:700, color:"var(--mg-text)", margin:0 }}>Mantenimiento de planta</h2>
           {pendientes.length > 0 && (
-            <button onClick={() => setVerAviso(true)} style={{ padding:"6px 12px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#475569", fontSize:12, fontWeight:600, cursor:"pointer" }}>
+            <button onClick={() => setVerAviso(true)} style={{ padding:"6px 12px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text-2)", fontSize:12, fontWeight:600, cursor:"pointer" }}>
               <Icono n="lista" /> Ver lo pendiente
             </button>
           )}
         </div>
-        <div className="barra-filtros" style={{ display:"flex", gap:4, background:"#ffffff", border:"1px solid #E8ECF0", borderRadius:10, padding:4 }}>
+        <div className="barra-filtros" style={{ display:"flex", gap:4, background:"var(--mg-surface)", border:"1px solid var(--mg-line)", borderRadius:10, padding:4 }}>
           {FILTROS.filter(f => f.key !== "programada" || programadas.length || filtro === "programada").map(f => (
             <button key={f.key} onClick={() => setFiltro(f.key)} className="filter-btn"
-              style={{ padding:"6px 14px", borderRadius:7, border:"none", background: filtro === f.key ? COLOR : "transparent", color: filtro === f.key ? "#ffffff" : "#64748B", fontFamily:"'Inter', sans-serif", fontSize:12, fontWeight: filtro === f.key ? 600 : 400, cursor:"pointer" }}>
+              style={{ padding:"6px 14px", borderRadius:7, border:"none", background: filtro === f.key ? COLOR : "transparent", color: filtro === f.key ? "var(--mg-on-ink)" : "var(--mg-text-3)", fontFamily:"'Inter', sans-serif", fontSize:12, fontWeight: filtro === f.key ? 600 : 400, cursor:"pointer" }}>
               {f.label}{f.key === "programada" ? ` (${programadas.length})` : ""}
             </button>
           ))}
@@ -201,26 +201,26 @@ export function MantenimientoModule({ sesion }) {
       <div style={{ display:"flex", gap:10, marginBottom:20, flexWrap:"wrap", alignItems:"center" }}>
         <div style={{ position:"relative", flex:"1 1 200px", maxWidth:320 }}>
           <input value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Buscar tarea o persona..."
-            style={{ width:"100%", padding:"9px 32px 9px 12px", background:"#ffffff", border:"1px solid #E2E8F0", borderRadius:8, color:"#1A2B4A", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none", boxSizing:"border-box" }} />
-          {busqueda && <button onClick={() => setBusqueda("")} aria-label="Borrar búsqueda" style={{ position:"absolute", right:8, top:"50%", transform:"translateY(-50%)", background:"none", border:"none", color:"#94A3B8", cursor:"pointer", fontSize:14, padding:2 }}><Icono n="cerrar" /></button>}
+            style={{ width:"100%", padding:"9px 32px 9px 12px", background:"var(--mg-surface)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text)", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none", boxSizing:"border-box" }} />
+          {busqueda && <button onClick={() => setBusqueda("")} aria-label="Borrar búsqueda" style={{ position:"absolute", right:8, top:"50%", transform:"translateY(-50%)", background:"none", border:"none", color:"var(--mg-text-4)", cursor:"pointer", fontSize:14, padding:2 }}><Icono n="cerrar" /></button>}
         </div>
-        <span style={{ fontSize:12, color:"#94A3B8" }}>{visibles.length} tarea{visibles.length !== 1 ? "s" : ""}</span>
+        <span style={{ fontSize:12, color:"var(--mg-text-4)" }}>{visibles.length} tarea{visibles.length !== 1 ? "s" : ""}</span>
         {filtro === "atrasadas" && (
           <button onClick={() => setFiltro("hacer")} title="Ver todas las tareas para hacer"
-            style={{ padding:"4px 10px", borderRadius:99, background:"#FEF2F2", border:"1px solid #FECACA", color:"#DC2626", fontSize:12, fontWeight:600, cursor:"pointer" }}>
+            style={{ padding:"4px 10px", borderRadius:99, background:"var(--mg-bad-soft)", border:"1px solid var(--mg-bad-line)", color:"var(--mg-bad)", fontSize:12, fontWeight:600, cursor:"pointer" }}>
             Solo atrasadas <Icono n="cerrar" />
           </button>
         )}
       </div>
 
-      {error && <div style={{ marginBottom:16, padding:"10px 14px", borderRadius:8, background:"#FEF2F2", border:"1px solid #FECACA", color:"#DC2626", fontSize:13 }}>No se pudieron leer las tareas: {error}</div>}
+      {error && <div style={{ marginBottom:16, padding:"10px 14px", borderRadius:8, background:"var(--mg-bad-soft)", border:"1px solid var(--mg-bad-line)", color:"var(--mg-bad)", fontSize:13 }}>No se pudieron leer las tareas: {error}</div>}
 
       {/* LISTA */}
       {visibles.length === 0 ? (
-        <div style={{ textAlign:"center", padding:"70px 20px", background:"#ffffff", borderRadius:16, border:"1px solid #E8ECF0" }}>
-          <div style={{ marginBottom:10, color: (filtro === "hacer" || filtro === "atrasadas") && !q ? "#059669" : "#CBD5E1" }}><Icono n={(filtro === "hacer" || filtro === "atrasadas") && !q ? "checkCirculo" : "llave"} tam={34} grosor={1.6} /></div>
-          <div style={{ fontSize:13, color:"#94A3B8" }}>{q ? "Ninguna tarea coincide con la búsqueda" : filtro === "hacer" ? "No hay tareas pendientes" : filtro === "atrasadas" ? "No hay tareas atrasadas" : "No hay tareas acá"}</div>
-          {!tareas.length && <div style={{ fontSize:12, color:"#94A3B8", marginTop:6 }}>Cargá la primera con "+ Nueva tarea".</div>}
+        <div style={{ textAlign:"center", padding:"70px 20px", background:"var(--mg-surface)", borderRadius:16, border:"1px solid var(--mg-line)" }}>
+          <div style={{ marginBottom:10, color: (filtro === "hacer" || filtro === "atrasadas") && !q ? "var(--mg-ok)" : "var(--mg-line-strong)" }}><Icono n={(filtro === "hacer" || filtro === "atrasadas") && !q ? "checkCirculo" : "llave"} tam={34} grosor={1.6} /></div>
+          <div style={{ fontSize:13, color:"var(--mg-text-4)" }}>{q ? "Ninguna tarea coincide con la búsqueda" : filtro === "hacer" ? "No hay tareas pendientes" : filtro === "atrasadas" ? "No hay tareas atrasadas" : "No hay tareas acá"}</div>
+          {!tareas.length && <div style={{ fontSize:12, color:"var(--mg-text-4)", marginTop:6 }}>Cargá la primera con "+ Nueva tarea".</div>}
         </div>
       ) : (
         <div className="grid-tarjetas" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(320px, 1fr))", gap:14, alignItems:"start" }}>
@@ -230,7 +230,7 @@ export function MantenimientoModule({ sesion }) {
       )}
 
       <button onClick={() => setModal({ tarea: null })} className="boton-flotante"
-        style={{ position:"fixed", bottom:28, right:24, height:48, padding:"0 22px", borderRadius:12, background:COLOR, border:"none", fontSize:13, fontWeight:600, color:"#ffffff", boxShadow:"0 4px 20px rgba(180,83,9,0.35)", cursor:"pointer", zIndex:200, fontFamily:"'Inter', sans-serif" }}>
+        style={{ position:"fixed", bottom:28, right:24, height:48, padding:"0 22px", borderRadius:12, background:COLOR, border:"none", fontSize:13, fontWeight:600, color:"var(--mg-on-ink)", boxShadow:"0 4px 20px rgba(180,83,9,0.35)", cursor:"pointer", zIndex:200, fontFamily:"'Inter', sans-serif" }}>
         + Nueva tarea
       </button>
 
@@ -247,14 +247,14 @@ function TarjetaTarea({ t, ocupado, onTildar, onEditar, onSupervisar, onEliminar
   const atrasada = tareaAtrasada(t);
   const dias = diasDesdeSolicitud(t);
   const est = estadoTarea(t);
-  const borde = atrasada ? "#DC2626" : est === "hacer" && t.prioridad === "urgente" ? "#FECACA" : est === "supervisar" ? "#FDE68A" : est === "terminada" ? "#A7F3D0" : "#E8ECF0";
-  const btn = { padding:"7px 12px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:7, color:"#475569", fontSize:12, fontWeight:500, cursor:"pointer", fontFamily:"'Inter', sans-serif" };
+  const borde = atrasada ? "var(--mg-bad)" : est === "hacer" && t.prioridad === "urgente" ? "var(--mg-bad-line)" : est === "supervisar" ? "var(--mg-warn-line)" : est === "terminada" ? "var(--mg-ok-line)" : "var(--mg-line)";
+  const btn = { padding:"7px 12px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:7, color:"var(--mg-text-2)", fontSize:12, fontWeight:500, cursor:"pointer", fontFamily:"'Inter', sans-serif" };
   return (
-    <div style={{ background: atrasada ? "#FFFBFB" : "#ffffff", border:`${atrasada ? 2 : 1}px solid ${borde}`, borderRadius:14, overflow:"hidden", boxShadow: atrasada ? "0 0 0 3px rgba(220,38,38,0.10)" : "0 1px 4px rgba(26,43,74,0.05)", opacity: ocupado ? 0.6 : 1 }}>
-      {atrasada && <div style={{ background:"#DC2626", color:"#fff", fontSize:12, fontWeight:700, padding:"5px 14px" }}><Icono n="alerta" /> {dias} días sin hacer</div>}
+    <div style={{ background: atrasada ? "var(--mg-bad-soft)" : "var(--mg-surface)", border:`${atrasada ? 2 : 1}px solid ${borde}`, borderRadius:14, overflow:"hidden", boxShadow: atrasada ? "0 0 0 3px rgba(220,38,38,0.10)" : "0 1px 4px rgba(26,43,74,0.05)", opacity: ocupado ? 0.6 : 1 }}>
+      {atrasada && <div style={{ background:"var(--mg-bad)", color:"var(--mg-on-ink)", fontSize:12, fontWeight:700, padding:"5px 14px" }}><Icono n="alerta" /> {dias} días sin hacer</div>}
       <div style={{ padding:"14px 14px 12px", display:"flex", gap:12 }}>
         <button onClick={onTildar} disabled={ocupado} aria-label={t.realizada ? "Marcar como no hecha" : "Marcar como hecha"} title={t.realizada ? "Hecha (tocá para desmarcar)" : "Marcar como hecha"}
-          style={{ flexShrink:0, width:34, height:34, borderRadius:8, border:`2.5px solid ${t.realizada ? "#059669" : atrasada ? "#DC2626" : "#94A3B8"}`, background: t.realizada ? "#059669" : "#ffffff", color:"#ffffff", fontSize:20, fontWeight:900, lineHeight:1, cursor: ocupado ? "wait" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", padding:0 }}>
+          style={{ flexShrink:0, width:34, height:34, borderRadius:8, border:`2.5px solid ${t.realizada ? "var(--mg-ok)" : atrasada ? "var(--mg-bad)" : "var(--mg-text-4)"}`, background: t.realizada ? "var(--mg-ok)" : "var(--mg-surface)", color:"var(--mg-on-ink)", fontSize:20, fontWeight:900, lineHeight:1, cursor: ocupado ? "wait" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", padding:0 }}>
           {t.realizada ? <Icono n="check" tam={20} grosor={3} /> : ""}
         </button>
         <div style={{ flex:1, minWidth:0 }}>
@@ -263,48 +263,48 @@ function TarjetaTarea({ t, ocupado, onTildar, onEditar, onSupervisar, onEliminar
               {t.prioridad && t.prioridad !== "normal" && PRIORIDADES[t.prioridad] && (
                 <span style={{ padding:"2px 8px", borderRadius:6, fontSize:11, fontWeight:700, background:PRIORIDADES[t.prioridad].bg, color:PRIORIDADES[t.prioridad].color, border:`1px solid ${PRIORIDADES[t.prioridad].borde}` }}>{PRIORIDADES[t.prioridad].corto}</span>
               )}
-              {t.sector && <span style={{ padding:"2px 8px", borderRadius:6, fontSize:11, fontWeight:600, background:"#F1F5F9", color:"#334155" }}><Icono n="ajustes" /> {t.sector}</span>}
-              {t.repetir_cada_dias && <span title="Al hacerla, se programa la siguiente sola" style={{ padding:"2px 8px", borderRadius:6, fontSize:11, fontWeight:600, background:"#EFF6FF", color:"#1D4ED8" }}><Icono n="recargar" /> Cada {t.repetir_cada_dias} días</span>}
-              {est === "programada" && <span style={{ padding:"2px 8px", borderRadius:6, fontSize:11, fontWeight:600, background:"#F8FAFC", color:"#64748B", border:"1px solid #E2E8F0" }}>Programada para el {formatDate(t.fecha_solicitud)}</span>}
+              {t.sector && <span style={{ padding:"2px 8px", borderRadius:6, fontSize:11, fontWeight:600, background:"var(--mg-surface-3)", color:"var(--mg-text-2)" }}><Icono n="ajustes" /> {t.sector}</span>}
+              {t.repetir_cada_dias && <span title="Al hacerla, se programa la siguiente sola" style={{ padding:"2px 8px", borderRadius:6, fontSize:11, fontWeight:600, background:"var(--mg-accent-soft)", color:"var(--mg-accent-strong)" }}><Icono n="recargar" /> Cada {t.repetir_cada_dias} días</span>}
+              {est === "programada" && <span style={{ padding:"2px 8px", borderRadius:6, fontSize:11, fontWeight:600, background:"var(--mg-surface-2)", color:"var(--mg-text-3)", border:"1px solid var(--mg-line)" }}>Programada para el {formatDate(t.fecha_solicitud)}</span>}
             </div>
           )}
-          <div style={{ fontFamily:"'Sora', sans-serif", fontSize:15, fontWeight:700, color:"#1A2B4A", lineHeight:1.35, textDecoration: t.realizada ? "line-through" : "none", textDecorationColor:"#94A3B8", wordBreak:"break-word" }}>{t.tarea}</div>
-          {t.detalle && <div style={{ fontSize:13, color:"#475569", marginTop:4, lineHeight:1.45, whiteSpace:"pre-wrap", wordBreak:"break-word" }}>{t.detalle}</div>}
-          <div style={{ display:"flex", flexDirection:"column", gap:4, marginTop:10, fontSize:12, color:"#64748B" }}>
-            <span><Icono n="calendario" /> Solicitada el <b style={{ color:"#1A2B4A" }}>{formatDate(t.fecha_solicitud)}</b>{!t.realizada && <> ({textoHace(dias)})</>}{t.solicitado_por ? ` por ${t.solicitado_por}` : ""}</span>
-            <span><Icono n="casco" /> Realiza: <b style={{ color: t.responsable ? "#1A2B4A" : "#94A3B8", fontWeight: t.responsable ? 600 : 400 }}>{t.responsable || "sin asignar"}</b></span>
-            <span><Icono n="supervisar" /> Supervisa: <b style={{ color: t.supervisor ? "#1A2B4A" : "#94A3B8", fontWeight: t.supervisor ? 600 : 400 }}>{t.supervisor || "sin asignar"}</b></span>
+          <div style={{ fontFamily:"'Sora', sans-serif", fontSize:15, fontWeight:700, color:"var(--mg-text)", lineHeight:1.35, textDecoration: t.realizada ? "line-through" : "none", textDecorationColor:"var(--mg-text-4)", wordBreak:"break-word" }}>{t.tarea}</div>
+          {t.detalle && <div style={{ fontSize:13, color:"var(--mg-text-2)", marginTop:4, lineHeight:1.45, whiteSpace:"pre-wrap", wordBreak:"break-word" }}>{t.detalle}</div>}
+          <div style={{ display:"flex", flexDirection:"column", gap:4, marginTop:10, fontSize:12, color:"var(--mg-text-3)" }}>
+            <span><Icono n="calendario" /> Solicitada el <b style={{ color:"var(--mg-text)" }}>{formatDate(t.fecha_solicitud)}</b>{!t.realizada && <> ({textoHace(dias)})</>}{t.solicitado_por ? ` por ${t.solicitado_por}` : ""}</span>
+            <span><Icono n="casco" /> Realiza: <b style={{ color: t.responsable ? "var(--mg-text)" : "var(--mg-text-4)", fontWeight: t.responsable ? 600 : 400 }}>{t.responsable || "sin asignar"}</b></span>
+            <span><Icono n="supervisar" /> Supervisa: <b style={{ color: t.supervisor ? "var(--mg-text)" : "var(--mg-text-4)", fontWeight: t.supervisor ? 600 : 400 }}>{t.supervisor || "sin asignar"}</b></span>
           </div>
           {t.realizada && (
             <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginTop:10 }}>
-              <span style={{ padding:"3px 9px", borderRadius:6, background:"#ECFDF5", color:"#059669", border:"1px solid #A7F3D0", fontSize:12, fontWeight:600 }}><Icono n="checkCirculo" /> Hecha el {formatDate(t.realizada_en)}</span>
+              <span style={{ padding:"3px 9px", borderRadius:6, background:"var(--mg-ok-soft)", color:"var(--mg-ok)", border:"1px solid var(--mg-ok-line)", fontSize:12, fontWeight:600 }}><Icono n="checkCirculo" /> Hecha el {formatDate(t.realizada_en)}</span>
               {t.supervisada
-                ? <span style={{ padding:"3px 9px", borderRadius:6, background:"#ECFDF5", color:"#047857", border:"1px solid #A7F3D0", fontSize:12, fontWeight:600 }}><Icono n="supervisar" /> Supervisada el {formatDate(t.supervisada_en)}{t.supervisada_por ? ` por ${t.supervisada_por}` : ""}</span>
-                : <span style={{ padding:"3px 9px", borderRadius:6, background:"#FFFBEB", color:"#B45309", border:"1px solid #FDE68A", fontSize:12, fontWeight:600 }}>Falta supervisar</span>}
+                ? <span style={{ padding:"3px 9px", borderRadius:6, background:"var(--mg-ok-soft)", color:"var(--mg-ok-strong)", border:"1px solid var(--mg-ok-line)", fontSize:12, fontWeight:600 }}><Icono n="supervisar" /> Supervisada el {formatDate(t.supervisada_en)}{t.supervisada_por ? ` por ${t.supervisada_por}` : ""}</span>
+                : <span style={{ padding:"3px 9px", borderRadius:6, background:"var(--mg-warn-soft)", color:"var(--mg-warn)", border:"1px solid var(--mg-warn-line)", fontSize:12, fontWeight:600 }}>Falta supervisar</span>}
             </div>
           )}
         </div>
       </div>
       <div style={{ display:"flex", gap:6, padding:"0 14px 12px", flexWrap:"wrap" }}>
-        {t.realizada && !t.supervisada && <button onClick={onSupervisar} disabled={ocupado} style={{ ...btn, background:"#ECFDF5", border:"1px solid #A7F3D0", color:"#047857", fontWeight:600 }}><Icono n="supervisar" /> Marcar supervisada</button>}
+        {t.realizada && !t.supervisada && <button onClick={onSupervisar} disabled={ocupado} style={{ ...btn, background:"var(--mg-ok-soft)", border:"1px solid var(--mg-ok-line)", color:"var(--mg-ok-strong)", fontWeight:600 }}><Icono n="supervisar" /> Marcar supervisada</button>}
         <button onClick={onEditar} disabled={ocupado} style={btn}><Icono n="editar" /> Editar</button>
-        <button onClick={onEliminar} disabled={ocupado} title="Eliminar tarea" aria-label="Eliminar tarea" style={{ ...btn, background:"#FEF2F2", border:"1px solid #FECACA", color:"#DC2626", marginLeft:"auto" }}><Icono n="basura" /></button>
+        <button onClick={onEliminar} disabled={ocupado} title="Eliminar tarea" aria-label="Eliminar tarea" style={{ ...btn, background:"var(--mg-bad-soft)", border:"1px solid var(--mg-bad-line)", color:"var(--mg-bad)", marginLeft:"auto" }}><Icono n="basura" /></button>
       </div>
     </div>
   );
 }
 
 // ─── VENTANAS ─────────────────────────────────────────────────────────────────
-const inp = { width:"100%", padding:"10px 13px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#1A2B4A", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none", boxSizing:"border-box" };
-const lbl = { display:"block", fontSize:12, fontWeight:600, color:"#475569", marginBottom:5 };
+const inp = { width:"100%", padding:"10px 13px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text)", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none", boxSizing:"border-box" };
+const lbl = { display:"block", fontSize:12, fontWeight:600, color:"var(--mg-text-2)", marginBottom:5 };
 function Ventana({ titulo, onClose, children, ancho = 480 }) {
   return (
     <div onClick={e => e.target === e.currentTarget && onClose()} className="modal-fondo" style={{ position:"fixed", inset:0, background:"rgba(15,23,42,0.6)", zIndex:500, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
       <CerrarConAtras onClose={() => onClose()} />
-      <div className="modal-caja" role="dialog" aria-label={titulo} style={{ background:"#ffffff", borderRadius:14, width:"100%", maxWidth:ancho, maxHeight:"calc(100dvh - 32px)", display:"flex", flexDirection:"column", boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
-        <div style={{ padding:"18px 20px", borderBottom:"1px solid #F1F5F9", display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, flexShrink:0 }}>
-          <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:17, fontWeight:700, color:"#1A2B4A", margin:0 }}>{titulo}</h2>
-          <button onClick={onClose} aria-label="Cerrar" style={{ background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, width:34, height:34, flexShrink:0, cursor:"pointer", color:"#64748B", fontSize:16 }}><Icono n="cerrar" /></button>
+      <div className="modal-caja" role="dialog" aria-label={titulo} style={{ background:"var(--mg-surface)", borderRadius:14, width:"100%", maxWidth:ancho, maxHeight:"calc(100dvh - 32px)", display:"flex", flexDirection:"column", boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
+        <div style={{ padding:"18px 20px", borderBottom:"1px solid var(--mg-surface-3)", display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, flexShrink:0 }}>
+          <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:17, fontWeight:700, color:"var(--mg-text)", margin:0 }}>{titulo}</h2>
+          <button onClick={onClose} aria-label="Cerrar" style={{ background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, width:34, height:34, flexShrink:0, cursor:"pointer", color:"var(--mg-text-3)", fontSize:16 }}><Icono n="cerrar" /></button>
         </div>
         <div style={{ padding:"18px 20px", overflowY:"auto" }}>{children}</div>
       </div>
@@ -314,8 +314,8 @@ function Ventana({ titulo, onClose, children, ancho = 480 }) {
 function Botones({ onClose, onSave, guardando, texto = "Guardar" }) {
   return (
     <div style={{ display:"flex", gap:10, marginTop:20 }}>
-      <button onClick={onClose} style={{ flex:1, padding:"11px", border:"1px solid #E2E8F0", borderRadius:8, background:"#F8FAFC", color:"#64748B", cursor:"pointer", fontSize:13 }}>Cancelar</button>
-      <button onClick={onSave} disabled={guardando} style={{ flex:1, padding:"11px", border:"none", borderRadius:8, background: guardando ? "#94A3B8" : COLOR, color:"#fff", cursor: guardando ? "not-allowed" : "pointer", fontSize:13, fontWeight:600 }}>{guardando ? "Guardando..." : texto}</button>
+      <button onClick={onClose} style={{ flex:1, padding:"11px", border:"1px solid var(--mg-line)", borderRadius:8, background:"var(--mg-surface-2)", color:"var(--mg-text-3)", cursor:"pointer", fontSize:13 }}>Cancelar</button>
+      <button onClick={onSave} disabled={guardando} style={{ flex:1, padding:"11px", border:"none", borderRadius:8, background: guardando ? "var(--mg-text-4)" : COLOR, color:"var(--mg-on-ink)", cursor: guardando ? "not-allowed" : "pointer", fontSize:13, fontWeight:600 }}>{guardando ? "Guardando..." : texto}</button>
     </div>
   );
 }
@@ -364,19 +364,19 @@ function ModalTarea({ tarea, sugeridos, sectores = [], onClose, onSave }) {
         {tarea?.realizada && <div><label style={lbl}><Icono n="checkCirculo" /> Hecha el</label><input type="date" value={form.realizada_en} onChange={set("realizada_en")} style={inp} /></div>}
         {tarea?.supervisada && <div><label style={lbl}><Icono n="supervisar" /> Supervisada el</label><input type="date" value={form.supervisada_en} onChange={set("supervisada_en")} style={inp} /></div>}
       </div>
-      <div style={{ marginTop:14, padding:"10px 12px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8 }}>
-        <label style={{ display:"flex", alignItems:"center", gap:8, fontSize:13, color:"#1A2B4A", fontWeight:600, cursor:"pointer" }}>
+      <div style={{ marginTop:14, padding:"10px 12px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8 }}>
+        <label style={{ display:"flex", alignItems:"center", gap:8, fontSize:13, color:"var(--mg-text)", fontWeight:600, cursor:"pointer" }}>
           <input type="checkbox" checked={form.repetir} onChange={e => setForm(f => ({ ...f, repetir: e.target.checked }))} style={{ width:16, height:16, accentColor:COLOR }} />
           <Icono n="recargar" /> Se repite (mantenimiento preventivo)
         </label>
         {form.repetir && (
-          <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:8, fontSize:13, color:"#475569", flexWrap:"wrap" }}>
+          <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:8, fontSize:13, color:"var(--mg-text-2)", flexWrap:"wrap" }}>
             Cada <input type="number" min="1" value={form.repetir_cada_dias} onChange={set("repetir_cada_dias")} style={{ ...inp, width:80 }} /> días.
-            <span style={{ fontSize:12, color:"#94A3B8" }}>Al marcarla como hecha, se programa la siguiente sola.</span>
+            <span style={{ fontSize:12, color:"var(--mg-text-4)" }}>Al marcarla como hecha, se programa la siguiente sola.</span>
           </div>
         )}
       </div>
-      {!tarea && <p style={{ fontSize:12, color:"#94A3B8", margin:"12px 0 0", lineHeight:1.5 }}>Si pasan más de {DIAS_ALERTA_MANTENIMIENTO} días desde la solicitud sin hacerse, la tarea se marca en rojo.</p>}
+      {!tarea && <p style={{ fontSize:12, color:"var(--mg-text-4)", margin:"12px 0 0", lineHeight:1.5 }}>Si pasan más de {DIAS_ALERTA_MANTENIMIENTO} días desde la solicitud sin hacerse, la tarea se marca en rojo.</p>}
       <Botones onClose={onClose} onSave={guardar} guardando={guardando} texto={tarea ? "Guardar" : "Cargar tarea"} />
     </Ventana>
   );
@@ -392,7 +392,7 @@ function ModalSupervisar({ tarea, sugeridos, sesion, onClose, onSave }) {
   }
   return (
     <Ventana titulo="Marcar como supervisada" onClose={onClose} ancho={420}>
-      <p style={{ fontSize:13, color:"#475569", margin:"0 0 14px", lineHeight:1.5 }}>Confirmá que <b>"{tarea.tarea}"</b> está hecha y bien hecha.</p>
+      <p style={{ fontSize:13, color:"var(--mg-text-2)", margin:"0 0 14px", lineHeight:1.5 }}>Confirmá que <b>"{tarea.tarea}"</b> está hecha y bien hecha.</p>
       <datalist id="mant-nombres-sup">{sugeridos.map(n => <option key={n} value={n} />)}</datalist>
       <div className="grid-form" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
         <div><label style={lbl}>Quién supervisó</label><input value={nombre} onChange={e => setNombre(e.target.value)} list="mant-nombres-sup" style={inp} /></div>
@@ -409,24 +409,24 @@ function AvisoPendientes({ pendientes, onClose, onVer }) {
   const atrasadas = lista.filter(tareaAtrasada).length;
   return (
     <Ventana titulo={`${lista.length} tarea${lista.length !== 1 ? "s" : ""} sin realizar`} onClose={onClose} ancho={520}>
-      {atrasadas > 0 && <div style={{ marginBottom:12, padding:"9px 12px", borderRadius:8, background:"#FEF2F2", border:"1px solid #FECACA", color:"#B91C1C", fontSize:13, fontWeight:600 }}><Icono n="alerta" /> {atrasadas} con más de {DIAS_ALERTA_MANTENIMIENTO} días sin hacer</div>}
+      {atrasadas > 0 && <div style={{ marginBottom:12, padding:"9px 12px", borderRadius:8, background:"var(--mg-bad-soft)", border:"1px solid var(--mg-bad-line)", color:"var(--mg-bad)", fontSize:13, fontWeight:600 }}><Icono n="alerta" /> {atrasadas} con más de {DIAS_ALERTA_MANTENIMIENTO} días sin hacer</div>}
       <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
         {lista.map(t => {
           const atr = tareaAtrasada(t), d = diasDesdeSolicitud(t);
           return (
-            <div key={t.id} style={{ border:`${atr ? 2 : 1}px solid ${atr ? "#DC2626" : "#E2E8F0"}`, background: atr ? "#FEF2F2" : "#F8FAFC", borderRadius:10, padding:"9px 12px" }}>
+            <div key={t.id} style={{ border:`${atr ? 2 : 1}px solid ${atr ? "var(--mg-bad)" : "var(--mg-line)"}`, background: atr ? "var(--mg-bad-soft)" : "var(--mg-surface-2)", borderRadius:10, padding:"9px 12px" }}>
               <div style={{ display:"flex", justifyContent:"space-between", gap:10, alignItems:"baseline" }}>
-                <div style={{ fontSize:14, fontWeight:600, color:"#1A2B4A", wordBreak:"break-word" }}>{t.tarea}</div>
-                <div style={{ fontSize:12, fontWeight:700, color: atr ? "#DC2626" : "#64748B", whiteSpace:"nowrap" }}>{textoHace(d)}</div>
+                <div style={{ fontSize:14, fontWeight:600, color:"var(--mg-text)", wordBreak:"break-word" }}>{t.tarea}</div>
+                <div style={{ fontSize:12, fontWeight:700, color: atr ? "var(--mg-bad)" : "var(--mg-text-3)", whiteSpace:"nowrap" }}>{textoHace(d)}</div>
               </div>
-              <div style={{ fontSize:12, color:"#64748B", marginTop:2 }}><Icono n="casco" /> {t.responsable || "sin asignar"} · solicitada el {formatDate(t.fecha_solicitud)}</div>
+              <div style={{ fontSize:12, color:"var(--mg-text-3)", marginTop:2 }}><Icono n="casco" /> {t.responsable || "sin asignar"} · solicitada el {formatDate(t.fecha_solicitud)}</div>
             </div>
           );
         })}
       </div>
       <div style={{ display:"flex", gap:10, marginTop:18 }}>
-        <button onClick={onClose} style={{ flex:1, padding:"11px", border:"1px solid #E2E8F0", borderRadius:8, background:"#F8FAFC", color:"#64748B", cursor:"pointer", fontSize:13 }}>Cerrar</button>
-        <button onClick={onVer} autoFocus style={{ flex:1, padding:"11px", border:"none", borderRadius:8, background:COLOR, color:"#fff", cursor:"pointer", fontSize:13, fontWeight:600 }}>Ver tareas para hacer</button>
+        <button onClick={onClose} style={{ flex:1, padding:"11px", border:"1px solid var(--mg-line)", borderRadius:8, background:"var(--mg-surface-2)", color:"var(--mg-text-3)", cursor:"pointer", fontSize:13 }}>Cerrar</button>
+        <button onClick={onVer} autoFocus style={{ flex:1, padding:"11px", border:"none", borderRadius:8, background:COLOR, color:"var(--mg-on-ink)", cursor:"pointer", fontSize:13, fontWeight:600 }}>Ver tareas para hacer</button>
       </div>
     </Ventana>
   );

@@ -11,14 +11,14 @@ import { armarPdfFicha, CARGOS_FICHA, COMPONENTES, ESPESORES_TAPACANTO, fichaVac
 import { fmtDateTimeAixa, formatDate, uid } from "../lib/formato.js";
 import { ModalFirma } from "./InformeFinal.jsx";
 
-const AZUL = "#1A2B4A", NARANJA = "#ff6b35", VERDE = "#059669", GRIS = "#64748B", BORDE = "#E2E8F0";
+const AZUL = "var(--mg-text)", NARANJA = "var(--mg-warn)", VERDE = "var(--mg-ok)", GRIS = "var(--mg-text-3)", BORDE = "var(--mg-line)";
 const esImagen = f => (f?.type || "").startsWith("image/") || /\.(jpe?g|png|gif|webp|heic)$/i.test(f?.name || "");
-const inp = { width: "100%", padding: "12px 14px", background: "#F8FAFC", border: `1.5px solid ${BORDE}`, borderRadius: 10, color: AZUL, fontFamily: "'Inter',sans-serif", fontSize: 14, outline: "none", boxSizing: "border-box" };
+const inp = { width: "100%", padding: "12px 14px", background: "var(--mg-surface-2)", border: `1.5px solid ${BORDE}`, borderRadius: 10, color: AZUL, fontFamily: "'Inter',sans-serif", fontSize: 14, outline: "none", boxSizing: "border-box" };
 const lbl = { display: "block", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: .5, color: GRIS, marginBottom: 6 };
-const boton = (fondo, color = "#fff", borde = "none") => ({ padding: "12px 16px", minHeight: 46, border: borde, borderRadius: 10, background: fondo, color, fontFamily: "'Inter',sans-serif", fontSize: 14, fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7 });
-const chip = activo => ({ padding: "9px 13px", minHeight: 40, borderRadius: 20, fontSize: 13, fontWeight: 600, fontFamily: "'Inter',sans-serif", border: `1.5px solid ${activo ? AZUL : BORDE}`, background: activo ? AZUL : "#fff", color: activo ? "#fff" : AZUL, display: "inline-flex", alignItems: "center", gap: 5 });
+const boton = (fondo, color = "var(--mg-surface)", borde = "none") => ({ padding: "12px 16px", minHeight: 46, border: borde, borderRadius: 10, background: fondo, color, fontFamily: "'Inter',sans-serif", fontSize: 14, fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7 });
+const chip = activo => ({ padding: "9px 13px", minHeight: 40, borderRadius: 20, fontSize: 13, fontWeight: 600, fontFamily: "'Inter',sans-serif", border: `1.5px solid ${activo ? AZUL : BORDE}`, background: activo ? AZUL : "var(--mg-surface)", color: activo ? "var(--mg-on-ink)" : AZUL, display: "inline-flex", alignItems: "center", gap: 5 });
 const fondoModal = { position: "fixed", inset: 0, background: "rgba(15,23,42,0.75)", overflowY: "auto", padding: "20px 16px", display: "flex", justifyContent: "center", alignItems: "flex-start" };
-const cajaModal = { background: "#fff", borderRadius: 14, width: "100%", boxShadow: "0 24px 60px rgba(0,0,0,.25)", overflow: "hidden", display: "flex", flexDirection: "column" };
+const cajaModal = { background: "var(--mg-surface)", borderRadius: 14, width: "100%", boxShadow: "0 24px 60px rgba(0,0,0,.25)", overflow: "hidden", display: "flex", flexDirection: "column" };
 
 const claveBorrador = id => `maderogest-ficha-borrador-${id}`;
 function leerBorrador(id) { try { return JSON.parse(localStorage.getItem(claveBorrador(id)) || "null"); } catch { return null; } }
@@ -28,13 +28,13 @@ const leerComoB64 = file => new Promise(resolve => { const r = new FileReader();
 
 function Encabezado({ arriba, titulo, abajo, onCerrar }) {
   return (
-    <div style={{ background: AZUL, color: "#fff", padding: "18px clamp(16px,4vw,32px)", display: "flex", alignItems: "flex-start", gap: 12, borderBottom: `3px solid ${NARANJA}` }}>
+    <div style={{ background: AZUL, color: "var(--mg-on-ink)", padding: "18px clamp(16px,4vw,32px)", display: "flex", alignItems: "flex-start", gap: 12, borderBottom: `3px solid ${NARANJA}` }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase", opacity: .7 }}>{arriba}</div>
         <div style={{ fontFamily: "'Sora',sans-serif", fontSize: 20, fontWeight: 800, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis" }}>{titulo}</div>
         {abajo && <div style={{ fontSize: 12, opacity: .8, marginTop: 4 }}>{abajo}</div>}
       </div>
-      <button onClick={onCerrar} aria-label="Cerrar" style={{ background: "rgba(255,255,255,.15)", border: "1px solid rgba(255,255,255,.3)", borderRadius: 10, width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#fff", flexShrink: 0 }}><Icono n="cerrar" /></button>
+      <button onClick={onCerrar} aria-label="Cerrar" style={{ background: "rgba(255,255,255,.15)", border: "1px solid rgba(255,255,255,.3)", borderRadius: 10, width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "var(--mg-on-ink)", flexShrink: 0 }}><Icono n="cerrar" /></button>
     </div>
   );
 }
@@ -42,7 +42,7 @@ function Seccion({ n, titulo, children }) {
   return (
     <section style={{ marginBottom: 28 }}>
       <h2 style={{ display: "flex", alignItems: "center", gap: 10, fontFamily: "'Sora',sans-serif", fontSize: 16, fontWeight: 700, color: AZUL, margin: "0 0 14px" }}>
-        {n && <span style={{ width: 26, height: 26, borderRadius: 13, background: AZUL, color: "#fff", fontSize: 13, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{n}</span>}
+        {n && <span style={{ width: 26, height: 26, borderRadius: 13, background: AZUL, color: "var(--mg-on-ink)", fontSize: 13, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{n}</span>}
         <span style={{ paddingBottom: 4, borderBottom: `3px solid ${NARANJA}` }}>{titulo}</span>
       </h2>
       {children}
@@ -50,8 +50,8 @@ function Seccion({ n, titulo, children }) {
   );
 }
 function Estado({ ficha }) {
-  if (ficha.firmado_en) return <span style={{ fontSize: 11, fontWeight: 700, color: VERDE, background: "#ECFDF5", border: "1px solid #A7F3D0", borderRadius: 6, padding: "3px 8px", whiteSpace: "nowrap" }}><Icono n="check" /> FIRMADA</span>;
-  return <span style={{ fontSize: 11, fontWeight: 700, color: "#B45309", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 6, padding: "3px 8px", whiteSpace: "nowrap" }}>BORRADOR</span>;
+  if (ficha.firmado_en) return <span style={{ fontSize: 11, fontWeight: 700, color: VERDE, background: "var(--mg-ok-soft)", border: "1px solid var(--mg-ok-line)", borderRadius: 6, padding: "3px 8px", whiteSpace: "nowrap" }}><Icono n="check" /> FIRMADA</span>;
+  return <span style={{ fontSize: 11, fontWeight: 700, color: "var(--mg-warn)", background: "var(--mg-warn-soft)", border: "1px solid var(--mg-warn-line)", borderRadius: 6, padding: "3px 8px", whiteSpace: "nowrap" }}>BORRADOR</span>;
 }
 
 // ─── Lista de fichas de una obra ───────────────────────────────────────────────
@@ -111,7 +111,7 @@ export function FichasTecnicas({ obra, sesion, onClose, onCambio }) {
       <div className="modal-caja" style={{ ...cajaModal, maxWidth: 720 }}>
         <Encabezado arriba="Fichas técnicas de mobiliario" titulo={obra.nombre} abajo={fichas ? `${grupos.length || "Sin"} ficha${grupos.length === 1 ? "" : "s"}` : "Cargando…"} onCerrar={cerrar} />
         <div style={{ padding: "20px clamp(16px,4vw,32px) 24px" }}>
-          {fichas === null ? <div style={{ padding: 50, textAlign: "center", color: "#94A3B8", fontSize: 14 }}>Cargando fichas…</div> : <>
+          {fichas === null ? <div style={{ padding: 50, textAlign: "center", color: "var(--mg-text-4)", fontSize: 14 }}>Cargando fichas…</div> : <>
             {grupos.length === 0 && !nueva && (
               <div style={{ textAlign: "center", padding: "26px 10px 30px", color: GRIS, fontSize: 14, lineHeight: 1.6 }}>
                 <div style={{ marginBottom: 6, color: AZUL, fontWeight: 700, fontSize: 15 }}>Todavía no hay fichas para esta obra</div>
@@ -122,23 +122,23 @@ export function FichasTecnicas({ obra, sesion, onClose, onCambio }) {
             {grupos.map(g => {
               const f = g[0], d = f.datos || {};
               return (
-                <div key={f.numero} style={{ border: `1px solid ${f.firmado_en ? "#A7F3D0" : BORDE}`, borderRadius: 12, marginBottom: 12, overflow: "hidden" }}>
-                  <button onClick={() => setAbierta(f.id)} style={{ width: "100%", textAlign: "left", background: "#fff", border: "none", padding: "14px 16px", cursor: "pointer", display: "flex", gap: 12, alignItems: "center", fontFamily: "'Inter',sans-serif" }}>
-                    <div style={{ width: 42, height: 42, borderRadius: 10, background: f.alcance === "obra" ? "#EFF6FF" : "#FFF7ED", color: f.alcance === "obra" ? "#2563EB" : "#C2410C", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icono n={f.alcance === "obra" ? "casa" : "regla"} /></div>
+                <div key={f.numero} style={{ border: `1px solid ${f.firmado_en ? "var(--mg-ok-line)" : BORDE}`, borderRadius: 12, marginBottom: 12, overflow: "hidden" }}>
+                  <button onClick={() => setAbierta(f.id)} style={{ width: "100%", textAlign: "left", background: "var(--mg-surface)", border: "none", padding: "14px 16px", cursor: "pointer", display: "flex", gap: 12, alignItems: "center", fontFamily: "'Inter',sans-serif" }}>
+                    <div style={{ width: 42, height: 42, borderRadius: 10, background: f.alcance === "obra" ? "var(--mg-accent-soft)" : "var(--mg-warn-soft)", color: f.alcance === "obra" ? "var(--mg-accent)" : "var(--mg-warn-strong)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icono n={f.alcance === "obra" ? "casa" : "regla"} /></div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 15, fontWeight: 700, color: AZUL, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tituloFicha(f)}</div>
                       <div style={{ fontSize: 12, color: GRIS, marginTop: 2 }}>N° {numeroFicha(f)}{d.tipoMueble ? ` · ${d.tipoMueble}` : ""}</div>
-                      <div style={{ fontSize: 12, color: f.firmado_en ? VERDE : "#94A3B8", marginTop: 2 }}>{f.firmado_en ? `Firmó ${f.firma?.nombre}${f.firma?.cargo ? ` (${f.firma.cargo})` : ""} · ${formatDate(f.firmado_en.slice(0, 10))}` : `Actualizada ${fmtDateTimeAixa(f.updated_at)}`}</div>
+                      <div style={{ fontSize: 12, color: f.firmado_en ? VERDE : "var(--mg-text-4)", marginTop: 2 }}>{f.firmado_en ? `Firmó ${f.firma?.nombre}${f.firma?.cargo ? ` (${f.firma.cargo})` : ""} · ${formatDate(f.firmado_en.slice(0, 10))}` : `Actualizada ${fmtDateTimeAixa(f.updated_at)}`}</div>
                     </div>
                     <Estado ficha={f} />
                   </button>
                   {g.length > 1 && (
-                    <div style={{ background: "#F8FAFC", borderTop: `1px solid ${BORDE}`, padding: "8px 16px 10px" }}>
+                    <div style={{ background: "var(--mg-surface-2)", borderTop: `1px solid ${BORDE}`, padding: "8px 16px 10px" }}>
                       <div style={{ fontSize: 11, fontWeight: 700, color: GRIS, textTransform: "uppercase", letterSpacing: .5, marginBottom: 4 }}>Versiones anteriores</div>
                       {g.slice(1).map(v => (
                         <div key={v.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: GRIS, padding: "4px 0" }}>
                           <span style={{ flex: 1 }}>Rev. {v.revision}{v.firmado_en ? ` · firmada por ${v.firma?.nombre} el ${formatDate(v.firmado_en.slice(0, 10))}` : " · sin firmar"}</span>
-                          {v.pdf?.url ? <a href={v.pdf.url} target="_blank" rel="noreferrer" style={{ color: "#2563EB", fontWeight: 600 }}>PDF</a> : <button onClick={() => setAbierta(v.id)} style={{ background: "none", border: "none", color: "#2563EB", fontWeight: 600, cursor: "pointer", fontSize: 12.5 }}>Ver</button>}
+                          {v.pdf?.url ? <a href={v.pdf.url} target="_blank" rel="noreferrer" style={{ color: "var(--mg-accent)", fontWeight: 600 }}>PDF</a> : <button onClick={() => setAbierta(v.id)} style={{ background: "none", border: "none", color: "var(--mg-accent)", fontWeight: 600, cursor: "pointer", fontSize: 12.5 }}>Ver</button>}
                         </div>
                       ))}
                     </div>
@@ -150,7 +150,7 @@ export function FichasTecnicas({ obra, sesion, onClose, onCambio }) {
             {puedeEditar && (nueva
               ? <NuevaFicha fichas={grupos.map(g => g[0])} creando={creando} onCancelar={() => setNueva(false)} onCrear={crear} />
               : <button onClick={() => setNueva(true)} style={{ ...boton(AZUL), width: "100%", marginTop: 4 }}><Icono n="mas" /> Nueva ficha</button>)}
-            {!puedeEditar && grupos.length === 0 && <div style={{ textAlign: "center", fontSize: 12, color: "#94A3B8" }}>Las fichas las carga el arquitecto.</div>}
+            {!puedeEditar && grupos.length === 0 && <div style={{ textAlign: "center", fontSize: 12, color: "var(--mg-text-4)" }}>Las fichas las carga el arquitecto.</div>}
           </>}
         </div>
       </div>
@@ -168,7 +168,7 @@ function NuevaFicha({ fichas, creando, onCancelar, onCrear }) {
   const [copiar, setCopiar] = useState("");
   const listo = !creando && (alcance === "obra" || ambiente.trim());
   const opcion = (valor, icono, titulo, texto) => (
-    <button onClick={() => setAlcance(valor)} style={{ flex: "1 1 200px", textAlign: "left", padding: 14, borderRadius: 12, cursor: "pointer", border: `2px solid ${alcance === valor ? AZUL : BORDE}`, background: alcance === valor ? "#F1F5F9" : "#fff", fontFamily: "'Inter',sans-serif", display: "flex", gap: 10 }}>
+    <button onClick={() => setAlcance(valor)} style={{ flex: "1 1 200px", textAlign: "left", padding: 14, borderRadius: 12, cursor: "pointer", border: `2px solid ${alcance === valor ? AZUL : BORDE}`, background: alcance === valor ? "var(--mg-surface-3)" : "var(--mg-surface)", fontFamily: "'Inter',sans-serif", display: "flex", gap: 10 }}>
       <span style={{ color: alcance === valor ? AZUL : GRIS, marginTop: 1 }}><Icono n={icono} /></span>
       <span><span style={{ display: "block", fontSize: 14, fontWeight: 700, color: AZUL }}>{titulo}</span><span style={{ display: "block", fontSize: 12, color: GRIS, marginTop: 3, lineHeight: 1.4 }}>{texto}</span></span>
     </button>
@@ -192,8 +192,8 @@ function NuevaFicha({ fichas, creando, onCancelar, onCrear }) {
         </select>
       </>}
       <div style={{ display: "flex", gap: 8 }}>
-        <button onClick={onCancelar} disabled={creando} style={{ ...boton("#F1F5F9", AZUL, `1px solid ${BORDE}`), flex: 1 }}>Cancelar</button>
-        <button onClick={() => onCrear({ alcance, ambiente: ambiente.trim(), copiarDe: fichas.find(f => f.id === copiar) })} disabled={!listo} style={{ ...boton(listo ? VERDE : "#CBD5E1"), flex: 2, cursor: listo ? "pointer" : "not-allowed" }}><Icono n="mas" /> {creando ? "Creando…" : "Crear ficha"}</button>
+        <button onClick={onCancelar} disabled={creando} style={{ ...boton("var(--mg-surface-3)", AZUL, `1px solid ${BORDE}`), flex: 1 }}>Cancelar</button>
+        <button onClick={() => onCrear({ alcance, ambiente: ambiente.trim(), copiarDe: fichas.find(f => f.id === copiar) })} disabled={!listo} style={{ ...boton(listo ? VERDE : "var(--mg-line-strong)"), flex: 2, cursor: listo ? "pointer" : "not-allowed" }}><Icono n="mas" /> {creando ? "Creando…" : "Crear ficha"}</button>
       </div>
     </div>
   );
@@ -212,7 +212,7 @@ function Opciones({ opciones, valor = [], otro = "", onCambio, onOtro, bloqueado
   return <>
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
       {visibles.map(o => <button key={o} onClick={() => alternar(o)} disabled={bloqueado} style={{ ...chip(valor.includes(o)), cursor: bloqueado ? "default" : "pointer" }}>{valor.includes(o) && <Icono n="check" tam={14} />}{o}</button>)}
-      {bloqueado && !visibles.length && !otro && <span style={{ fontSize: 13, color: "#94A3B8" }}>—</span>}
+      {bloqueado && !visibles.length && !otro && <span style={{ fontSize: 13, color: "var(--mg-text-4)" }}>—</span>}
     </div>
     {bloqueado ? (otro ? <div style={{ fontSize: 14, color: AZUL, marginTop: 8 }}><b style={{ fontSize: 12, color: GRIS }}>ESPECIFICAR:</b> {otro}</div> : null)
       : <input value={otro} onChange={e => onOtro(e.target.value)} placeholder="Especificar (otro tipo, marca, modelo…)" style={{ ...inp, marginTop: 10, padding: "10px 12px", fontSize: 13 }} />}
@@ -358,7 +358,7 @@ function FichaTecnica({ id, obra, sesion, puedeEditar, onClose, onCambio, onNuev
     onClose();
   }
 
-  const estiloCampo = bloqueado ? { ...inp, background: "#fff", border: "1px solid #F1F5F9", paddingLeft: 0, paddingRight: 0 } : inp;
+  const estiloCampo = bloqueado ? { ...inp, background: "var(--mg-surface)", border: "1px solid var(--mg-surface-3)", paddingLeft: 0, paddingRight: 0 } : inp;
   const campo = (k, label, ph, extra = {}) => (
     <div key={k}>
       <label style={lbl}>{label}</label>
@@ -378,12 +378,12 @@ function FichaTecnica({ id, obra, sesion, puedeEditar, onClose, onCambio, onNuev
         <Encabezado arriba={`Ficha técnica N° ${ficha ? numeroFicha(ficha) : "…"}`} titulo={ficha ? tituloFicha({ ...ficha, datos: datos || ficha.datos }) : "Cargando…"}
           abajo={!ficha ? null : firmada ? <><Icono n="bloqueado" /> Firmada: ya no se puede cambiar</> : !puedeEditar ? "Solo lectura" : cambios ? "Cambios sin guardar" : <><Icono n="check" /> Guardada</>} onCerrar={cerrar} />
 
-        {!datos ? <div style={{ padding: "70px 20px", textAlign: "center", color: "#94A3B8", fontSize: 14 }}>Cargando ficha…</div> : (
+        {!datos ? <div style={{ padding: "70px 20px", textAlign: "center", color: "var(--mg-text-4)", fontSize: 14 }}>Cargando ficha…</div> : (
           <div style={{ padding: "22px clamp(16px,4vw,32px) 8px" }}>
             {firmada && (
-              <div style={{ background: "#ECFDF5", border: "1px solid #A7F3D0", borderRadius: 12, padding: 14, marginBottom: 24, display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
-                {ficha.firma?.imagen?.url && <img src={ficha.firma.imagen.url} alt="Firma" style={{ height: 54, maxWidth: 150, objectFit: "contain", background: "#fff", borderRadius: 8, border: "1px solid #D1FAE5", padding: 4 }} />}
-                <div style={{ flex: 1, minWidth: 180, fontSize: 13, color: "#065F46", lineHeight: 1.5 }}>
+              <div style={{ background: "var(--mg-ok-soft)", border: "1px solid var(--mg-ok-line)", borderRadius: 12, padding: 14, marginBottom: 24, display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
+                {ficha.firma?.imagen?.url && <img src={ficha.firma.imagen.url} alt="Firma" style={{ height: 54, maxWidth: 150, objectFit: "contain", background: "var(--mg-surface)", borderRadius: 8, border: "1px solid var(--mg-ok-soft)", padding: 4 }} />}
+                <div style={{ flex: 1, minWidth: 180, fontSize: 13, color: "var(--mg-ok-strong)", lineHeight: 1.5 }}>
                   <b>Aprobada por {ficha.firma?.nombre}</b>{ficha.firma?.cargo ? ` (${ficha.firma.cargo})` : ""}<br />
                   {fmtDateTimeAixa(ficha.firmado_en)}{ficha.firma?.tomada_por ? ` · registró ${ficha.firma.tomada_por}` : ""}
                 </div>
@@ -411,7 +411,7 @@ function FichaTecnica({ id, obra, sesion, puedeEditar, onClose, onCambio, onNuev
                     <label style={lbl}>{l}</label>
                     <div style={{ position: "relative" }}>
                       <input inputMode="decimal" value={datos.dimensiones?.[k] || ""} onChange={e => setDim(k, e.target.value)} placeholder={bloqueado ? "—" : "0"} readOnly={bloqueado} style={{ ...estiloCampo, paddingRight: 40 }} />
-                      <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", fontSize: 12, color: "#94A3B8", pointerEvents: "none" }}>mm</span>
+                      <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", fontSize: 12, color: "var(--mg-text-4)", pointerEvents: "none" }}>mm</span>
                     </div>
                   </div>
                 ))}
@@ -432,21 +432,21 @@ function FichaTecnica({ id, obra, sesion, puedeEditar, onClose, onCambio, onNuev
                       {propio && !bloqueado
                         ? <input value={m.componente} onChange={e => setMat(m.id, "componente", e.target.value)} placeholder="Nombre del componente (ej: Estantes)" style={{ ...inp, padding: "8px 10px", fontWeight: 700, flex: 1 }} />
                         : <div style={{ flex: 1, fontSize: 14, fontWeight: 700, color: AZUL }}>{m.componente}</div>}
-                      {!bloqueado && <button onClick={() => { setDatos(x => ({ ...x, materiales: x.materiales.filter(y => y.id !== m.id) })); setCambios(true); }} aria-label="Quitar componente" title="Quitar (no lleva)" style={{ background: "none", border: "none", color: "#94A3B8", cursor: "pointer", padding: 6 }}><Icono n="cerrar" /></button>}
+                      {!bloqueado && <button onClick={() => { setDatos(x => ({ ...x, materiales: x.materiales.filter(y => y.id !== m.id) })); setCambios(true); }} aria-label="Quitar componente" title="Quitar (no lleva)" style={{ background: "none", border: "none", color: "var(--mg-text-4)", cursor: "pointer", padding: 6 }}><Icono n="cerrar" /></button>}
                     </div>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(125px,1fr))", gap: 10 }}>
                       <div><label style={lbl}>Marca / línea / catálogo</label><input list="ficha-marcas" value={m.marca} onChange={e => setMat(m.id, "marca", e.target.value)} placeholder={bloqueado ? "—" : "Ej: Egger, Faplac…"} readOnly={bloqueado} style={estiloCampo} /></div>
                       <div><label style={lbl}>Color / código</label><input list="ficha-colores" value={m.color} onChange={e => setMat(m.id, "color", e.target.value)} placeholder={bloqueado ? "—" : "Ej: Roble Kendal H3170"} readOnly={bloqueado} style={estiloCampo} /></div>
                       <div><label style={lbl}>Espesor / tipo</label>
                         {esTapacanto
-                          ? <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{(bloqueado ? ESPESORES_TAPACANTO.filter(o => o === m.espesor) : ESPESORES_TAPACANTO).map(o => <button key={o} disabled={bloqueado} onClick={() => setMat(m.id, "espesor", m.espesor === o ? "" : o)} style={{ ...chip(m.espesor === o), cursor: bloqueado ? "default" : "pointer", flex: bloqueado ? "0 0 auto" : 1, justifyContent: "center" }}>{o}</button>)}{bloqueado && !m.espesor && <span style={{ fontSize: 13, color: "#94A3B8" }}>—</span>}</div>
+                          ? <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{(bloqueado ? ESPESORES_TAPACANTO.filter(o => o === m.espesor) : ESPESORES_TAPACANTO).map(o => <button key={o} disabled={bloqueado} onClick={() => setMat(m.id, "espesor", m.espesor === o ? "" : o)} style={{ ...chip(m.espesor === o), cursor: bloqueado ? "default" : "pointer", flex: bloqueado ? "0 0 auto" : 1, justifyContent: "center" }}>{o}</button>)}{bloqueado && !m.espesor && <span style={{ fontSize: 13, color: "var(--mg-text-4)" }}>—</span>}</div>
                           : <input list="ficha-espesores" value={m.espesor} onChange={e => setMat(m.id, "espesor", e.target.value)} placeholder={bloqueado ? "—" : "Ej: 18 mm"} readOnly={bloqueado} style={estiloCampo} />}
                       </div>
                     </div>
                   </div>
                 );
               })}
-              {!bloqueado && <button onClick={() => { setDatos(x => ({ ...x, materiales: [...(x.materiales || []), { id: uid(), componente: "", marca: "", color: "", espesor: "" }] })); setCambios(true); }} style={{ ...boton("#F1F5F9", AZUL, `1px dashed #CBD5E1`), width: "100%" }}><Icono n="mas" /> Agregar componente</button>}
+              {!bloqueado && <button onClick={() => { setDatos(x => ({ ...x, materiales: [...(x.materiales || []), { id: uid(), componente: "", marca: "", color: "", espesor: "" }] })); setCambios(true); }} style={{ ...boton("var(--mg-surface-3)", AZUL, `1px dashed var(--mg-line-strong)`), width: "100%" }}><Icono n="mas" /> Agregar componente</button>}
             </Seccion>
 
             <Seccion n="4" titulo="Sistemas de apertura y herrajes">
@@ -474,7 +474,7 @@ function FichaTecnica({ id, obra, sesion, puedeEditar, onClose, onCambio, onNuev
               {!bloqueado && (
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
                   <button onClick={() => camaraRef.current?.click()} style={boton(AZUL)}><Icono n="camara" /> Sacar foto</button>
-                  <button onClick={() => galeriaRef.current?.click()} style={boton("#F1F5F9", AZUL, `1px solid ${BORDE}`)}><Icono n="imagen" /> Elegir</button>
+                  <button onClick={() => galeriaRef.current?.click()} style={boton("var(--mg-surface-3)", AZUL, `1px solid ${BORDE}`)}><Icono n="imagen" /> Elegir</button>
                   <input ref={camaraRef} type="file" accept="image/*" capture="environment" style={{ display: "none" }} onChange={e => { agregarArchivos(e.target.files); e.target.value = ""; }} />
                   <input ref={galeriaRef} type="file" multiple accept="image/*" style={{ display: "none" }} onChange={e => { agregarArchivos(e.target.files); e.target.value = ""; }} />
                 </div>
@@ -483,11 +483,11 @@ function FichaTecnica({ id, obra, sesion, puedeEditar, onClose, onCambio, onNuev
               {fotos.length > 0 && (
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(104px,1fr))", gap: 8 }}>
                   {fotos.map(f => (
-                    <div key={f.path || f.tmp} style={{ position: "relative", aspectRatio: "1", borderRadius: 10, overflow: "hidden", border: `1px solid ${BORDE}`, background: "#F1F5F9" }}>
+                    <div key={f.path || f.tmp} style={{ position: "relative", aspectRatio: "1", borderRadius: 10, overflow: "hidden", border: `1px solid ${BORDE}`, background: "var(--mg-surface-3)" }}>
                       <img src={f.url || f.previa || f.b64} alt={f.name} onClick={() => f.url && window.open(f.url, "_blank")} style={{ width: "100%", height: "100%", objectFit: "cover", opacity: f.subiendo ? .45 : 1, cursor: f.url ? "zoom-in" : "default" }} />
                       {f.subiendo && <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, color: AZUL }}>Subiendo…</div>}
-                      {!f.subiendo && !f.path && <div style={{ position: "absolute", left: 4, bottom: 4, fontSize: 10, fontWeight: 700, background: "#FEF3C7", color: "#92400E", borderRadius: 6, padding: "2px 6px" }}>Sin subir</div>}
-                      {!bloqueado && !f.subiendo && <button onClick={() => { setArchivos(a => a.filter(x => (x.path || x.tmp) !== (f.path || f.tmp))); setCambios(true); }} aria-label="Quitar foto" style={{ position: "absolute", top: 4, right: 4, width: 30, height: 30, borderRadius: 15, border: "none", background: "rgba(15,23,42,.65)", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><Icono n="cerrar" tam={14} /></button>}
+                      {!f.subiendo && !f.path && <div style={{ position: "absolute", left: 4, bottom: 4, fontSize: 10, fontWeight: 700, background: "var(--mg-warn-soft)", color: "var(--mg-warn-strong)", borderRadius: 6, padding: "2px 6px" }}>Sin subir</div>}
+                      {!bloqueado && !f.subiendo && <button onClick={() => { setArchivos(a => a.filter(x => (x.path || x.tmp) !== (f.path || f.tmp))); setCambios(true); }} aria-label="Quitar foto" style={{ position: "absolute", top: 4, right: 4, width: 30, height: 30, borderRadius: 15, border: "none", background: "rgba(15,23,42,.65)", color: "var(--mg-on-ink)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><Icono n="cerrar" tam={14} /></button>}
                     </div>
                   ))}
                 </div>
@@ -496,21 +496,21 @@ function FichaTecnica({ id, obra, sesion, puedeEditar, onClose, onCambio, onNuev
 
             {puedeEditar && (!firmada || esAdmin) && (
               <div style={{ textAlign: "center", margin: "-6px 0 20px" }}>
-                <button onClick={eliminar} disabled={ocupado} style={{ background: "none", border: "none", color: "#DC2626", fontSize: 13, fontWeight: 600, cursor: "pointer", padding: 8 }}><Icono n="basura" /> Borrar ficha</button>
+                <button onClick={eliminar} disabled={ocupado} style={{ background: "none", border: "none", color: "var(--mg-bad)", fontSize: 13, fontWeight: 600, cursor: "pointer", padding: 8 }}><Icono n="basura" /> Borrar ficha</button>
               </div>
             )}
           </div>
         )}
 
         {datos && (
-          <div style={{ position: "sticky", bottom: 0, background: "#fff", borderTop: `1px solid ${BORDE}`, padding: "12px clamp(16px,4vw,32px)", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-            {paso && <div style={{ width: "100%", fontSize: 12, fontWeight: 600, color: "#2563EB" }}>{paso}</div>}
-            {!bloqueado && <button onClick={guardar} disabled={ocupado || !cambios} style={{ ...boton(cambios ? VERDE : "#94A3B8"), flex: "1 1 120px", cursor: ocupado || !cambios ? "not-allowed" : "pointer" }}><Icono n="guardar" /> {guardando ? "Guardando…" : cambios ? "Guardar" : "Guardada"}</button>}
-            <button onClick={verPdf} disabled={ocupado} style={{ ...boton("#EFF6FF", "#1D4ED8", "1px solid #BFDBFE"), flex: "1 1 120px" }}><Icono n="documento" /> {firmada ? "PDF firmado" : "Ver PDF"}</button>
+          <div style={{ position: "sticky", bottom: 0, background: "var(--mg-surface)", borderTop: `1px solid ${BORDE}`, padding: "12px clamp(16px,4vw,32px)", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            {paso && <div style={{ width: "100%", fontSize: 12, fontWeight: 600, color: "var(--mg-accent)" }}>{paso}</div>}
+            {!bloqueado && <button onClick={guardar} disabled={ocupado || !cambios} style={{ ...boton(cambios ? VERDE : "var(--mg-text-4)"), flex: "1 1 120px", cursor: ocupado || !cambios ? "not-allowed" : "pointer" }}><Icono n="guardar" /> {guardando ? "Guardando…" : cambios ? "Guardar" : "Guardada"}</button>}
+            <button onClick={verPdf} disabled={ocupado} style={{ ...boton("var(--mg-accent-soft)", "var(--mg-accent-strong)", "1px solid var(--mg-accent-line)"), flex: "1 1 120px" }}><Icono n="documento" /> {firmada ? "PDF firmado" : "Ver PDF"}</button>
             {!bloqueado && <button onClick={() => setFirmando(true)} disabled={ocupado || archivos.some(a => a.subiendo)} style={{ ...boton(NARANJA), flex: "1 1 160px" }}><Icono n="editar" /> Firmar</button>}
             {firmada && puedeEditar && <button onClick={() => onNuevaVersion(ficha)} disabled={ocupado} style={{ ...boton(AZUL), flex: "1 1 150px" }}><Icono n="recargar" /> Nueva versión</button>}
             {firmada && (
-              <EnviarPorMail deshabilitado={ocupado} estiloBoton={{ ...boton("#0F766E"), flex: "1 1 140px" }}
+              <EnviarPorMail deshabilitado={ocupado} estiloBoton={{ ...boton("var(--mg-ok)"), flex: "1 1 140px" }}
                 enviar={para => apiFetch("/api/enviar-ficha-tecnica", { method: "POST", body: JSON.stringify({ fichaId: id, para }) })} />
             )}
           </div>

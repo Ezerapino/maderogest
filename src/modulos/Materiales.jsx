@@ -64,44 +64,44 @@ function ImportarMaterialesIA({ lista, onClose, onAgregar }) {
     try { await onAgregar(elegidos); onClose(); } catch { setGuardando(false); }
   }
 
-  const inp = { width:"100%", padding:"6px 8px", background:"#fff", border:"1px solid #E2E8F0", borderRadius:6, color:"#1A2B4A", fontSize:12, outline:"none", boxSizing:"border-box", fontFamily:"'Inter', sans-serif" };
+  const inp = { width:"100%", padding:"6px 8px", background:"var(--mg-surface)", border:"1px solid var(--mg-line)", borderRadius:6, color:"var(--mg-text)", fontSize:12, outline:"none", boxSizing:"border-box", fontFamily:"'Inter', sans-serif" };
   const incluidos = items.filter(i => i.incluir).length;
 
   return (
     <div onClick={e => e.target === e.currentTarget && paso !== "leyendo" && onClose()} className="modal-fondo"
       style={{ position:"fixed", inset:0, background:"rgba(15,23,42,0.65)", zIndex:320, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
       <CerrarConAtras onClose={() => { if (paso === "leyendo") return false; onClose(); }} />
-      <div className="modal-caja" style={{ background:"#fff", borderRadius:14, width:"100%", maxWidth: paso === "revisar" ? 980 : 560, maxHeight:"92vh", overflowY:"auto", padding:24, boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
+      <div className="modal-caja" style={{ background:"var(--mg-surface)", borderRadius:14, width:"100%", maxWidth: paso === "revisar" ? 980 : 560, maxHeight:"92vh", overflowY:"auto", padding:24, boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6 }}>
-          <h3 style={{ fontFamily:"'Sora', sans-serif", fontSize:16, fontWeight:700, color:"#1A2B4A", margin:0 }}><Icono n="ia" /> Cargar materiales con Claude</h3>
-          {paso !== "leyendo" && <button onClick={onClose} style={{ background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, width:32, height:32, cursor:"pointer", color:"#64748B" }}><Icono n="cerrar" /></button>}
+          <h3 style={{ fontFamily:"'Sora', sans-serif", fontSize:16, fontWeight:700, color:"var(--mg-text)", margin:0 }}><Icono n="ia" /> Cargar materiales con Claude</h3>
+          {paso !== "leyendo" && <button onClick={onClose} style={{ background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, width:32, height:32, cursor:"pointer", color:"var(--mg-text-3)" }}><Icono n="cerrar" /></button>}
         </div>
-        <div style={{ fontSize:12, color:"#64748B", marginBottom:16 }}>{lista.obra_nombre} · Claude lee el presupuesto, plano o planilla y arma la lista. Revisala antes de agregarla.</div>
+        <div style={{ fontSize:12, color:"var(--mg-text-3)", marginBottom:16 }}>{lista.obra_nombre} · Claude lee el presupuesto, plano o planilla y arma la lista. Revisala antes de agregarla.</div>
 
-        {error && <div style={{ padding:"10px 14px", background:"#FEF2F2", border:"1px solid #FECACA", borderRadius:8, color:"#DC2626", fontSize:13, marginBottom:14 }}>{error}</div>}
+        {error && <div style={{ padding:"10px 14px", background:"var(--mg-bad-soft)", border:"1px solid var(--mg-bad-line)", borderRadius:8, color:"var(--mg-bad)", fontSize:13, marginBottom:14 }}>{error}</div>}
 
         {paso === "elegir" && (
           <>
             <div onClick={() => fileRef.current?.click()}
-              style={{ border:"2px dashed #CBD5E1", borderRadius:10, padding:"22px 16px", textAlign:"center", cursor:"pointer", marginBottom:16, background:"#F8FAFC" }}>
+              style={{ border:"2px dashed var(--mg-line-strong)", borderRadius:10, padding:"22px 16px", textAlign:"center", cursor:"pointer", marginBottom:16, background:"var(--mg-surface-2)" }}>
               <div style={{ fontSize:26 }}><Icono n="documento" /></div>
-              <div style={{ fontSize:13, fontWeight:600, color:"#1A2B4A", marginTop:4 }}>Subir un archivo</div>
-              <div style={{ fontSize:11, color:"#94A3B8" }}>PDF, Excel (xlsx/xls), CSV o foto (JPG/PNG)</div>
+              <div style={{ fontSize:13, fontWeight:600, color:"var(--mg-text)", marginTop:4 }}>Subir un archivo</div>
+              <div style={{ fontSize:11, color:"var(--mg-text-4)" }}>PDF, Excel (xlsx/xls), CSV o foto (JPG/PNG)</div>
               <input ref={fileRef} type="file" accept=".pdf,.xlsx,.xls,.xlsm,.ods,.csv,.jpg,.jpeg,.png,.webp" style={{ display:"none" }}
                 onChange={e => { subirYLeer(e.target.files?.[0]); e.target.value = ""; }} />
             </div>
-            <div style={{ fontSize:12, fontWeight:600, color:"#475569", marginBottom:8 }}>O elegí un adjunto de Obras Aceptadas</div>
-            {adjuntos.length === 0 ? <div style={{ fontSize:12, color:"#94A3B8" }}>No hay adjuntos PDF/Excel en Obras Aceptadas.</div> : (
-              <div style={{ border:"1px solid #E2E8F0", borderRadius:10, maxHeight:260, overflowY:"auto" }}>
+            <div style={{ fontSize:12, fontWeight:600, color:"var(--mg-text-2)", marginBottom:8 }}>O elegí un adjunto de Obras Aceptadas</div>
+            {adjuntos.length === 0 ? <div style={{ fontSize:12, color:"var(--mg-text-4)" }}>No hay adjuntos PDF/Excel en Obras Aceptadas.</div> : (
+              <div style={{ border:"1px solid var(--mg-line)", borderRadius:10, maxHeight:260, overflowY:"auto" }}>
                 {adjuntos.map((f, i) => (
                   <div key={f.path} onClick={() => leer(f.path, f.name)}
-                    style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 12px", cursor:"pointer", borderBottom: i < adjuntos.length - 1 ? "1px solid #F1F5F9" : "none", background: f.coincide ? "#F0FDF4" : "#fff" }}>
+                    style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 12px", cursor:"pointer", borderBottom: i < adjuntos.length - 1 ? "1px solid var(--mg-surface-3)" : "none", background: f.coincide ? "var(--mg-ok-soft)" : "var(--mg-surface)" }}>
                     <Icono n={extArchivo(f.name) === "pdf" ? "documento" : ["jpg","jpeg","png","webp"].includes(extArchivo(f.name)) ? "imagen" : "grafico"} tam={18} color="#64748B" />
                     <div style={{ flex:1, minWidth:0 }}>
-                      <div style={{ fontSize:13, color:"#1A2B4A", fontWeight:500, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{f.name}</div>
-                      <div style={{ fontSize:11, color:"#94A3B8" }}>{f.obra}{f.coincide ? " · esta obra" : ""}</div>
+                      <div style={{ fontSize:13, color:"var(--mg-text)", fontWeight:500, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{f.name}</div>
+                      <div style={{ fontSize:11, color:"var(--mg-text-4)" }}>{f.obra}{f.coincide ? " · esta obra" : ""}</div>
                     </div>
-                    <span style={{ fontSize:12, color:"#0F766E", fontWeight:600 }}>Leer <Icono n="flechaDer" /></span>
+                    <span style={{ fontSize:12, color:"var(--mg-ok)", fontWeight:600 }}>Leer <Icono n="flechaDer" /></span>
                   </div>
                 ))}
               </div>
@@ -112,25 +112,25 @@ function ImportarMaterialesIA({ lista, onClose, onAgregar }) {
         {paso === "leyendo" && (
           <div style={{ textAlign:"center", padding:"40px 10px" }}>
             <div style={{ fontSize:30, marginBottom:10 }}><Icono n="reloj_arena" /></div>
-            <div style={{ fontSize:14, fontWeight:600, color:"#1A2B4A" }}>Claude está leyendo "{archivoNombre}"…</div>
-            <div style={{ fontSize:12, color:"#94A3B8", marginTop:6 }}>Según el tamaño del documento puede tardar entre 20 segundos y un par de minutos. No cierres esta ventana.</div>
+            <div style={{ fontSize:14, fontWeight:600, color:"var(--mg-text)" }}>Claude está leyendo "{archivoNombre}"…</div>
+            <div style={{ fontSize:12, color:"var(--mg-text-4)", marginTop:6 }}>Según el tamaño del documento puede tardar entre 20 segundos y un par de minutos. No cierres esta ventana.</div>
           </div>
         )}
 
         {paso === "revisar" && (
           <>
-            {observaciones && <div style={{ padding:"10px 14px", background:"#FFFBEB", border:"1px solid #FDE68A", borderRadius:8, color:"#92400E", fontSize:12, marginBottom:12 }}><Icono n="mensaje" /> {observaciones}</div>}
-            <div style={{ fontSize:12, color:"#64748B", marginBottom:8 }}>{items.length} materiales encontrados en "{archivoNombre}". Corregí lo que haga falta y destildá lo que no va. Se cargan todos como "Falta pedir"; quien controla el pañol marca después lo que ya está en stock.</div>
-            <div style={{ overflowX:"auto", border:"1px solid #E2E8F0", borderRadius:10 }}>
+            {observaciones && <div style={{ padding:"10px 14px", background:"var(--mg-warn-soft)", border:"1px solid var(--mg-warn-line)", borderRadius:8, color:"var(--mg-warn-strong)", fontSize:12, marginBottom:12 }}><Icono n="mensaje" /> {observaciones}</div>}
+            <div style={{ fontSize:12, color:"var(--mg-text-3)", marginBottom:8 }}>{items.length} materiales encontrados en "{archivoNombre}". Corregí lo que haga falta y destildá lo que no va. Se cargan todos como "Falta pedir"; quien controla el pañol marca después lo que ya está en stock.</div>
+            <div style={{ overflowX:"auto", border:"1px solid var(--mg-line)", borderRadius:10 }}>
               <table style={{ width:"100%", borderCollapse:"collapse", fontSize:12 }}>
-                <thead><tr style={{ background:"#F8FAFC", color:"#475569", textAlign:"left" }}>
-                  {["","Descripción","Cant.","Unidad","Tipo","Medidas (L × An × Esp)","Color"].map(h => <th key={h} style={{ padding:"8px 6px", fontWeight:600, borderBottom:"1px solid #E2E8F0", whiteSpace:"nowrap" }}>{h}</th>)}
+                <thead><tr style={{ background:"var(--mg-surface-2)", color:"var(--mg-text-2)", textAlign:"left" }}>
+                  {["","Descripción","Cant.","Unidad","Tipo","Medidas (L × An × Esp)","Color"].map(h => <th key={h} style={{ padding:"8px 6px", fontWeight:600, borderBottom:"1px solid var(--mg-line)", whiteSpace:"nowrap" }}>{h}</th>)}
                 </tr></thead>
                 <tbody>
                   {items.map(it => (
-                    <tr key={it.id} style={{ opacity: it.incluir ? 1 : 0.45, borderBottom:"1px solid #F1F5F9" }}>
+                    <tr key={it.id} style={{ opacity: it.incluir ? 1 : 0.45, borderBottom:"1px solid var(--mg-surface-3)" }}>
                       <td style={{ padding:"6px" }}><input type="checkbox" checked={it.incluir} onChange={e => setItem(it.id, "incluir", e.target.checked)} /></td>
-                      <td style={{ padding:"6px", minWidth:200 }}><input style={inp} value={it.nombre} onChange={e => setItem(it.id, "nombre", e.target.value)} />{it.notas && <div style={{ fontSize:10, color:"#94A3B8", marginTop:2 }}>{it.notas}</div>}</td>
+                      <td style={{ padding:"6px", minWidth:200 }}><input style={inp} value={it.nombre} onChange={e => setItem(it.id, "nombre", e.target.value)} />{it.notas && <div style={{ fontSize:10, color:"var(--mg-text-4)", marginTop:2 }}>{it.notas}</div>}</td>
                       <td style={{ padding:"6px", width:60 }}><input style={inp} value={it.cantidad} onChange={e => setItem(it.id, "cantidad", e.target.value)} /></td>
                       <td style={{ padding:"6px", width:90 }}><input style={inp} list="mat-opts-unidad-ia" value={it.unidad} onChange={e => setItem(it.id, "unidad", e.target.value)} /></td>
                       <td style={{ padding:"6px", width:120 }}><input style={inp} list="mat-opts-tipo-ia" value={it.tipo} onChange={e => setItem(it.id, "tipo", e.target.value)} /></td>
@@ -148,10 +148,10 @@ function ImportarMaterialesIA({ lista, onClose, onAgregar }) {
               <datalist id="mat-opts-tipo-ia">{TIPOS_MATERIAL.map(o => <option key={o} value={o} />)}</datalist>
             </div>
             <div style={{ display:"flex", gap:10, marginTop:16 }}>
-              <button onClick={() => { setPaso("elegir"); setItems([]); }} style={{ padding:"10px 16px", border:"1px solid #E2E8F0", borderRadius:8, background:"#F8FAFC", color:"#64748B", cursor:"pointer", fontSize:13 }}><Icono n="flechaIzq" /> Otro archivo</button>
+              <button onClick={() => { setPaso("elegir"); setItems([]); }} style={{ padding:"10px 16px", border:"1px solid var(--mg-line)", borderRadius:8, background:"var(--mg-surface-2)", color:"var(--mg-text-3)", cursor:"pointer", fontSize:13 }}><Icono n="flechaIzq" /> Otro archivo</button>
               <div style={{ flex:1 }} />
               <button onClick={agregar} disabled={guardando || !incluidos}
-                style={{ padding:"10px 20px", border:"none", borderRadius:8, background: guardando || !incluidos ? "#94A3B8" : "#0F766E", color:"#fff", cursor: guardando || !incluidos ? "not-allowed" : "pointer", fontSize:13, fontWeight:600 }}>
+                style={{ padding:"10px 20px", border:"none", borderRadius:8, background: guardando || !incluidos ? "var(--mg-text-4)" : "var(--mg-ok)", color:"var(--mg-on-ink)", cursor: guardando || !incluidos ? "not-allowed" : "pointer", fontSize:13, fontWeight:600 }}>
                 {guardando ? "Agregando..." : `Agregar ${incluidos} material${incluidos !== 1 ? "es" : ""} a la obra`}
               </button>
             </div>
@@ -480,7 +480,7 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
     setCreandoSec(null);
   }
 
-  const si = { width:"100%", padding:"10px 13px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#1A2B4A", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none", boxSizing:"border-box" };
+  const si = { width:"100%", padding:"10px 13px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text)", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none", boxSizing:"border-box" };
   const siSm = { ...si, padding:"8px 10px", fontSize:12 };
 
   // Secciones de la obra abierta, para pasar un material de una a otra
@@ -512,29 +512,29 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
       {/* STATS */}
       <div className="grid-numeros" style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:14, marginBottom:32 }}>
         {[
-          { num:grupos.length,     label:"Total obras",                   color:"#0F766E", border:"#99F6E4" },
-          { num:totalCompletas,    label:"Obras con materiales completos", color:"#059669", border:"#A7F3D0" },
-          { num:totalFaltaPedir,   label:"Materiales que falta pedir",    color:"#D97706", border:"#FDE68A" },
-          { num:totalFaltaRecibir, label:"Materiales que falta recibir",  color:"#2563EB", border:"#DBEAFE" },
+          { num:grupos.length,     label:"Total obras",                   color:"var(--mg-ok)", border:"var(--mg-ok-line)" },
+          { num:totalCompletas,    label:"Obras con materiales completos", color:"var(--mg-ok)", border:"var(--mg-ok-line)" },
+          { num:totalFaltaPedir,   label:"Materiales que falta pedir",    color:"var(--mg-warn)", border:"var(--mg-warn-line)" },
+          { num:totalFaltaRecibir, label:"Materiales que falta recibir",  color:"var(--mg-accent)", border:"var(--mg-accent-soft)" },
         ].map((s,i) => (
-          <div key={i} style={{ background:"#ffffff", border:`1px solid ${s.border}`, borderRadius:12, padding:"20px 20px 18px", animation:`fadeUp 0.35s ease ${i*0.06}s both` }}>
+          <div key={i} style={{ background:"var(--mg-surface)", border:`1px solid ${s.border}`, borderRadius:12, padding:"20px 20px 18px", animation:`fadeUp 0.35s ease ${i*0.06}s both` }}>
             <div style={{ fontFamily:"'Sora', sans-serif", fontSize:32, fontWeight:800, color:s.color, lineHeight:1 }}>{s.num}</div>
-            <div style={{ fontSize:12, color:"#64748B", fontWeight:500, marginTop:6 }}>{s.label}</div>
+            <div style={{ fontSize:12, color:"var(--mg-text-3)", fontWeight:500, marginTop:6 }}>{s.label}</div>
           </div>
         ))}
       </div>
 
       {/* ALERTAS: entrega próxima con materiales faltantes */}
       {alertas.length > 0 && (
-        <div style={{ background:"#FEF2F2", border:"1px solid #FECACA", borderRadius:12, padding:"14px 18px", marginBottom:24 }}>
-          <div style={{ fontFamily:"'Sora', sans-serif", fontSize:14, fontWeight:700, color:"#DC2626", marginBottom:8 }}>
+        <div style={{ background:"var(--mg-bad-soft)", border:"1px solid var(--mg-bad-line)", borderRadius:12, padding:"14px 18px", marginBottom:24 }}>
+          <div style={{ fontFamily:"'Sora', sans-serif", fontSize:14, fontWeight:700, color:"var(--mg-bad)", marginBottom:8 }}>
             <Icono n="alerta" /> {alertas.length} obra{alertas.length!==1?"s":""} con entrega en {DIAS_ALERTA_MAT} días o menos y materiales faltantes
           </div>
           {alertas.map(a => (
             <div key={a.lista.id} onClick={() => abrirLista(a.lista)}
-              style={{ padding:"8px 0", borderTop:"1px solid #FEE2E2", cursor:"pointer", fontSize:12, color:"#7F1D1D" }}>
+              style={{ padding:"8px 0", borderTop:"1px solid var(--mg-bad-soft)", cursor:"pointer", fontSize:12, color:"var(--mg-bad-strong)" }}>
               <strong style={{ fontSize:13 }}>{nombreLista(a.lista)}</strong>
-              <span style={{ marginLeft:8, fontWeight:700, color:"#DC2626" }}><Icono n="calendario" /> {fmtDateAixa(a.entrega.fecha)} · {textoDiasEntrega(a.dias)}</span>
+              <span style={{ marginLeft:8, fontWeight:700, color:"var(--mg-bad)" }}><Icono n="calendario" /> {fmtDateAixa(a.entrega.fecha)} · {textoDiasEntrega(a.dias)}</span>
               {a.faltaPedir.length > 0 && <div style={{ marginTop:3 }}><Icono n="carrito" /> <strong>Falta pedir:</strong> {a.faltaPedir.map(detalleFaltante).join(" · ")}</div>}
               {a.faltaRecibir.length > 0 && <div style={{ marginTop:2 }}><Icono n="camion" /> <strong>Falta recibir:</strong> {a.faltaRecibir.map(detalleFaltante).join(" · ")}</div>}
             </div>
@@ -543,17 +543,17 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
       )}
 
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20, flexWrap:"wrap", gap:10 }}>
-        <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:18, fontWeight:700, color:"#1A2B4A", margin:0 }}>Materiales por obra</h2>
+        <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:18, fontWeight:700, color:"var(--mg-text)", margin:0 }}>Materiales por obra</h2>
         <div style={{ flex:1 }} />
         {isAdmin && (
           <button onClick={enviarResumenAhora} disabled={enviandoResumen} title="El aviso de materiales faltantes sale solo todos los días a las 8:00 cuando hay algo para avisar. Este botón lo manda ahora."
-            style={{ padding:"9px 14px", marginRight:8, background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#475569", fontSize:12, fontWeight:600, cursor: enviandoResumen ? "not-allowed" : "pointer" }}>
+            style={{ padding:"9px 14px", marginRight:8, background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text-2)", fontSize:12, fontWeight:600, cursor: enviandoResumen ? "not-allowed" : "pointer" }}>
             {enviandoResumen ? "Enviando..." : <><Icono n="mail" /> Enviar aviso de materiales ahora</>}
           </button>
         )}
         {isAdmin && <UltimoAviso tipo="materiales" />}
         <button onClick={() => setShowNuevaObra(true)} title="Para entregas que todavía no están acá. Las nuevas se agregan solas al crearlas en Entregas."
-          style={{ padding:"9px 18px", background:"#0F766E", border:"none", borderRadius:8, color:"#fff", fontSize:13, fontWeight:600, cursor:"pointer" }}>
+          style={{ padding:"9px 18px", background:"var(--mg-ok)", border:"none", borderRadius:8, color:"var(--mg-on-ink)", fontSize:13, fontWeight:600, cursor:"pointer" }}>
           <Icono n="link" /> Vincular entrega
         </button>
       </div>
@@ -561,41 +561,41 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
       {listas.length > 0 && (
         <div style={{ display:"flex", gap:10, marginBottom:20, flexWrap:"wrap", alignItems:"center" }}>
           <div style={{ position:"relative", flex:"1 1 260px", maxWidth:420 }}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)" }}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ color:"var(--mg-text-4)",  position:"absolute", left:12, top:"50%", transform:"translateY(-50%)" }}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar obra, material, color, proveedor, N° de pedido..."
-              style={{ width:"100%", padding:"9px 32px 9px 36px", background:"#ffffff", border:"1px solid #E2E8F0", borderRadius:8, color:"#1A2B4A", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none", boxSizing:"border-box" }} />
-            {search && <button onClick={() => setSearch("")} style={{ position:"absolute", right:8, top:"50%", transform:"translateY(-50%)", background:"none", border:"none", color:"#94A3B8", cursor:"pointer", fontSize:14, padding:2 }}><Icono n="cerrar" /></button>}
+              style={{ width:"100%", padding:"9px 32px 9px 36px", background:"var(--mg-surface)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text)", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none", boxSizing:"border-box" }} />
+            {search && <button onClick={() => setSearch("")} style={{ position:"absolute", right:8, top:"50%", transform:"translateY(-50%)", background:"none", border:"none", color:"var(--mg-text-4)", cursor:"pointer", fontSize:14, padding:2 }}><Icono n="cerrar" /></button>}
           </div>
-          {q && <span style={{ fontSize:12, color:"#94A3B8" }}>{visibles.length} obra{visibles.length !== 1 ? "s" : ""}</span>}
+          {q && <span style={{ fontSize:12, color:"var(--mg-text-4)" }}>{visibles.length} obra{visibles.length !== 1 ? "s" : ""}</span>}
           <div style={{ marginLeft:"auto" }}><SelectorVista vista={vista} onCambio={setVista} /></div>
         </div>
       )}
 
       {cargando ? (
-        <div style={{ textAlign:"center", padding:60, color:"#94A3B8", fontSize:13 }}>Cargando...</div>
+        <div style={{ textAlign:"center", padding:60, color:"var(--mg-text-4)", fontSize:13 }}>Cargando...</div>
       ) : listas.length === 0 ? (
-        <div style={{ textAlign:"center", padding:"80px 20px", background:"#ffffff", borderRadius:16, border:"1px solid #E8ECF0" }}>
+        <div style={{ textAlign:"center", padding:"80px 20px", background:"var(--mg-surface)", borderRadius:16, border:"1px solid var(--mg-line)" }}>
           <div style={{ fontSize:32, marginBottom:12 }}><Icono n="madera" /></div>
-          <div style={{ fontSize:13, color:"#94A3B8" }}>Sin obras. Se crean automáticamente al crear obras en Entregas.</div>
+          <div style={{ fontSize:13, color:"var(--mg-text-4)" }}>Sin obras. Se crean automáticamente al crear obras en Entregas.</div>
         </div>
       ) : visibles.length === 0 ? (
-        <div style={{ textAlign:"center", padding:"60px 20px", background:"#ffffff", borderRadius:16, border:"1px solid #E8ECF0" }}>
+        <div style={{ textAlign:"center", padding:"60px 20px", background:"var(--mg-surface)", borderRadius:16, border:"1px solid var(--mg-line)" }}>
           <div style={{ fontSize:28, marginBottom:10 }}><Icono n="buscar" /></div>
-          <div style={{ fontSize:13, color:"#94A3B8" }}>Ninguna obra ni material coincide con "{search.trim()}".</div>
+          <div style={{ fontSize:13, color:"var(--mg-text-4)" }}>Ninguna obra ni material coincide con "{search.trim()}".</div>
         </div>
       ) : vista === "tabla" ? (
         <TablaOrdenable filas={visibles.map(v => ({ ...v, id: v.g.key }))} onFila={v => abrirGrupo(v.g)}
           ordenInicial={{ clave: "orden", asc: true }}
           columnas={[
-            { clave: "orden", titulo: "Próxima entrega", valor: v => visibles.findIndex(x => x.g.key === v.g.key), celda: v => v.g.entrega?.fecha && !v.g.todasEntregadas ? <>{fmtDateAixa(v.g.entrega.fecha)}{v.g.p && <div style={{ fontSize:11, color:"#94A3B8" }}>{v.g.entrega.etiqueta || "Entrega"}</div>}</> : v.g.todasEntregadas ? <span style={{ color:"#94A3B8" }}>Entregada</span> : <span style={{ color:"#94A3B8" }}>Sin fecha</span> },
-            { clave: "obra", titulo: "Obra", valor: v => v.g.titulo, celda: v => <><b>{v.g.titulo}</b>{v.g.p && <div style={{ fontSize:11, color:"#94A3B8" }}>{v.g.secciones.length - 1} entrega{v.g.secciones.length !== 2 ? "s" : ""}</div>}</> },
+            { clave: "orden", titulo: "Próxima entrega", valor: v => visibles.findIndex(x => x.g.key === v.g.key), celda: v => v.g.entrega?.fecha && !v.g.todasEntregadas ? <>{fmtDateAixa(v.g.entrega.fecha)}{v.g.p && <div style={{ fontSize:11, color:"var(--mg-text-4)" }}>{v.g.entrega.etiqueta || "Entrega"}</div>}</> : v.g.todasEntregadas ? <span style={{ color:"var(--mg-text-4)" }}>Entregada</span> : <span style={{ color:"var(--mg-text-4)" }}>Sin fecha</span> },
+            { clave: "obra", titulo: "Obra", valor: v => v.g.titulo, celda: v => <><b>{v.g.titulo}</b>{v.g.p && <div style={{ fontSize:11, color:"var(--mg-text-4)" }}>{v.g.secciones.length - 1} entrega{v.g.secciones.length !== 2 ? "s" : ""}</div>}</> },
             { clave: "items", titulo: "Ítems", alinear: "right", valor: v => v.g.listas.reduce((n, l) => n + (l.items || []).length, 0) },
-            { clave: "pedir", titulo: "Falta pedir", alinear: "right", valor: v => v.g.r.faltaPedir.length, celda: v => v.g.r.faltaPedir.length ? <span style={{ color:"#D97706", fontWeight:700 }}>{v.g.r.faltaPedir.length}</span> : "—" },
-            { clave: "recibir", titulo: "Falta recibir", alinear: "right", valor: v => v.g.r.faltaRecibir.length, celda: v => v.g.r.faltaRecibir.length ? <span style={{ color:"#2563EB", fontWeight:700 }}>{v.g.r.faltaRecibir.length}</span> : "—" },
+            { clave: "pedir", titulo: "Falta pedir", alinear: "right", valor: v => v.g.r.faltaPedir.length, celda: v => v.g.r.faltaPedir.length ? <span style={{ color:"var(--mg-warn)", fontWeight:700 }}>{v.g.r.faltaPedir.length}</span> : "—" },
+            { clave: "recibir", titulo: "Falta recibir", alinear: "right", valor: v => v.g.r.faltaRecibir.length, celda: v => v.g.r.faltaRecibir.length ? <span style={{ color:"var(--mg-accent)", fontWeight:700 }}>{v.g.r.faltaRecibir.length}</span> : "—" },
             { clave: "estado", titulo: "Estado", valor: v => urgenteGrupo(v.g) ? 0 : v.g.r.completo ? 2 : 1,
-              celda: v => urgenteGrupo(v.g) ? <span style={{ color:"#DC2626", fontWeight:600 }}><Icono n="alerta" /> Faltan y la entrega está cerca</span>
-                : v.g.r.completo ? <span style={{ color:"#059669", fontWeight:600 }}><Icono n="check" /> Completo</span>
-                : !v.g.listas.some(l => (l.items || []).length) ? <span style={{ color:"#94A3B8" }}>Sin materiales cargados</span> : "En curso" },
+              celda: v => urgenteGrupo(v.g) ? <span style={{ color:"var(--mg-bad)", fontWeight:600 }}><Icono n="alerta" /> Faltan y la entrega está cerca</span>
+                : v.g.r.completo ? <span style={{ color:"var(--mg-ok)", fontWeight:600 }}><Icono n="check" /> Completo</span>
+                : !v.g.listas.some(l => (l.items || []).length) ? <span style={{ color:"var(--mg-text-4)" }}>Sin materiales cargados</span> : "En curso" },
           ]} />
       ) : (
         <div className="grid-tarjetas" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(300px, 1fr))", gap:16 }}>
@@ -607,51 +607,51 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
             const entrega = g.entrega;
             return (
               <div key={g.key} onClick={() => abrirGrupo(g)}
-                style={{ background:"#ffffff", border:`1px solid ${urgente?"#FCA5A5":r.completo?"#A7F3D0":"#E8ECF0"}`, borderRadius:14, overflow:"hidden", cursor:"pointer", animation:`fadeUp 0.35s ease ${pos*0.04}s both`, boxShadow:"0 1px 4px rgba(26,43,74,0.05)" }}>
-                <div style={{ height:4, background: urgente?"#DC2626":r.completo?"#059669":pct>0?"#D97706":"#CBD5E1" }} />
+                style={{ background:"var(--mg-surface)", border:`1px solid ${urgente?"var(--mg-bad-line)":r.completo?"var(--mg-ok-line)":"var(--mg-line)"}`, borderRadius:14, overflow:"hidden", cursor:"pointer", animation:`fadeUp 0.35s ease ${pos*0.04}s both`, boxShadow:"0 1px 4px rgba(26,43,74,0.05)" }}>
+                <div style={{ height:4, background: urgente?"var(--mg-bad)":r.completo?"var(--mg-ok)":pct>0?"var(--mg-warn)":"var(--mg-line-strong)" }} />
                 <div style={{ padding:"18px 18px 16px" }}>
                   <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:8 }}>
-                    <div style={{ fontFamily:"'Sora', sans-serif", fontSize:15, fontWeight:700, color:"#1A2B4A", flex:1, lineHeight:1.35, paddingRight:8 }}>{g.titulo}</div>
-                    <div style={{ fontSize:11, fontWeight:700, padding:"3px 9px", borderRadius:6, background:"#F0FDF4", color:"#059669", border:"1px solid #A7F3D0", whiteSpace:"nowrap" }}>{nItems} ítem{nItems!==1?"s":""}</div>
+                    <div style={{ fontFamily:"'Sora', sans-serif", fontSize:15, fontWeight:700, color:"var(--mg-text)", flex:1, lineHeight:1.35, paddingRight:8 }}>{g.titulo}</div>
+                    <div style={{ fontSize:11, fontWeight:700, padding:"3px 9px", borderRadius:6, background:"var(--mg-ok-soft)", color:"var(--mg-ok)", border:"1px solid var(--mg-ok-line)", whiteSpace:"nowrap" }}>{nItems} ítem{nItems!==1?"s":""}</div>
                   </div>
-                  {g.lugar && <div style={{ fontSize:12, color:"#64748B", marginBottom:6 }}><Icono n="ubicacion" /> {g.lugar}</div>}
+                  {g.lugar && <div style={{ fontSize:12, color:"var(--mg-text-3)", marginBottom:6 }}><Icono n="ubicacion" /> {g.lugar}</div>}
                   {entrega?.fecha && entrega.estado !== "terminado" && (
-                    <div style={{ fontSize:12, color: urgente?"#DC2626":"#64748B", fontWeight: urgente?700:400, marginBottom:8 }}><Icono n="calendario" /> {g.p ? `Próxima: ${entrega.etiqueta || "entrega"}` : "Entrega"} {fmtDateAixa(entrega.fecha)} · {textoDiasEntrega(diasHastaFecha(entrega.fecha))}</div>
+                    <div style={{ fontSize:12, color: urgente?"var(--mg-bad)":"var(--mg-text-3)", fontWeight: urgente?700:400, marginBottom:8 }}><Icono n="calendario" /> {g.p ? `Próxima: ${entrega.etiqueta || "entrega"}` : "Entrega"} {fmtDateAixa(entrega.fecha)} · {textoDiasEntrega(diasHastaFecha(entrega.fecha))}</div>
                   )}
                   {nItems === 0 ? (
-                    <div style={{ fontSize:12, color:"#94A3B8" }}>Sin materiales cargados</div>
+                    <div style={{ fontSize:12, color:"var(--mg-text-4)" }}>Sin materiales cargados</div>
                   ) : (
                     <>
                       <div style={{ display:"flex", gap:5, flexWrap:"wrap", marginBottom:8 }}>
                         {r.completo
-                          ? <div style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:"#ECFDF5", color:"#059669", border:"1px solid #A7F3D0" }}><Icono n="checkCirculo" /> Todos los materiales disponibles</div>
+                          ? <div style={{ fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:5, background:"var(--mg-ok-soft)", color:"var(--mg-ok)", border:"1px solid var(--mg-ok-line)" }}><Icono n="checkCirculo" /> Todos los materiales disponibles</div>
                           : <>
-                              {r.faltaPedir.length>0&&<div style={{ fontSize:11, fontWeight:600, padding:"2px 8px", borderRadius:5, background:"#FFF7ED", color:"#D97706", border:"1px solid #FDE68A" }}><Icono n="carrito" /> Falta pedir {r.faltaPedir.length}</div>}
-                              {r.faltaRecibir.length>0&&<div style={{ fontSize:11, fontWeight:600, padding:"2px 8px", borderRadius:5, background:"#EFF6FF", color:"#2563EB", border:"1px solid #BFDBFE" }}><Icono n="camion" /> Falta recibir {r.faltaRecibir.length}</div>}
+                              {r.faltaPedir.length>0&&<div style={{ fontSize:11, fontWeight:600, padding:"2px 8px", borderRadius:5, background:"var(--mg-warn-soft)", color:"var(--mg-warn)", border:"1px solid var(--mg-warn-line)" }}><Icono n="carrito" /> Falta pedir {r.faltaPedir.length}</div>}
+                              {r.faltaRecibir.length>0&&<div style={{ fontSize:11, fontWeight:600, padding:"2px 8px", borderRadius:5, background:"var(--mg-accent-soft)", color:"var(--mg-accent)", border:"1px solid var(--mg-accent-line)" }}><Icono n="camion" /> Falta recibir {r.faltaRecibir.length}</div>}
                             </>}
-                        {r.stock>0&&<div style={{ fontSize:11, padding:"2px 8px", borderRadius:5, background:"#F5F3FF", color:"#7C3AED", border:"1px solid #DDD6FE" }}>{r.stock} en stock</div>}
+                        {r.stock>0&&<div style={{ fontSize:11, padding:"2px 8px", borderRadius:5, background:"var(--mg-violeta-soft)", color:"var(--mg-violeta)", border:"1px solid var(--mg-violeta-line)" }}>{r.stock} en stock</div>}
                       </div>
-                      <div style={{ height:6, background:"#F1F5F9", borderRadius:99, overflow:"hidden" }}>
-                        <div style={{ height:"100%", width:`${pct}%`, background: pct===100?"#059669":"#0F766E", borderRadius:99, transition:"width 0.4s" }} />
+                      <div style={{ height:6, background:"var(--mg-surface-3)", borderRadius:99, overflow:"hidden" }}>
+                        <div style={{ height:"100%", width:`${pct}%`, background: pct===100?"var(--mg-ok)":"var(--mg-ok)", borderRadius:99, transition:"width 0.4s" }} />
                       </div>
-                      <div style={{ fontSize:11, color:"#94A3B8", marginTop:4, textAlign:"right" }}>{pct}% disponible</div>
+                      <div style={{ fontSize:11, color:"var(--mg-text-4)", marginTop:4, textAlign:"right" }}>{pct}% disponible</div>
                     </>
                   )}
                   {/* General de la obra y cada entrega: tocando una se abre directo en esa */}
                   {g.p && (
-                    <div style={{ marginTop:10, borderTop:"1px solid #F1F5F9" }}>
+                    <div style={{ marginTop:10, borderTop:"1px solid var(--mg-surface-3)" }}>
                       {g.secciones.map(sec => {
                         const its = sec.lista?.items || [];
                         const rs = resumenMateriales(its);
                         const entregada = sec.e?.estado === "terminado";
                         return (
                           <div key={sec.key} onClick={e => { e.stopPropagation(); abrirSeccion(g, sec); }} title={`Ver los materiales de "${sec.label}"`}
-                            style={{ display:"flex", alignItems:"center", gap:8, padding:"7px 4px", borderBottom:"1px solid #F8FAFC", fontSize:12, opacity: entregada ? 0.6 : 1 }}
-                            onMouseEnter={e => e.currentTarget.style.background = "#F8FAFC"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
-                            <span style={{ flex:1, minWidth:0, fontWeight: sec.general ? 700 : 600, color:"#1A2B4A", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
-                              {sec.label}{sec.e && <span style={{ fontWeight:400, color:"#94A3B8" }}> · {entregada ? "entregada" : sec.e.fecha ? fmtDateAixa(sec.e.fecha) : "sin fecha"}</span>}
+                            style={{ display:"flex", alignItems:"center", gap:8, padding:"7px 4px", borderBottom:"1px solid var(--mg-surface-2)", fontSize:12, opacity: entregada ? 0.6 : 1 }}
+                            onMouseEnter={e => e.currentTarget.style.background = "var(--mg-surface-2)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+                            <span style={{ flex:1, minWidth:0, fontWeight: sec.general ? 700 : 600, color:"var(--mg-text)", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
+                              {sec.label}{sec.e && <span style={{ fontWeight:400, color:"var(--mg-text-4)" }}> · {entregada ? "entregada" : sec.e.fecha ? fmtDateAixa(sec.e.fecha) : "sin fecha"}</span>}
                             </span>
-                            <span style={{ flexShrink:0, color: !its.length ? "#CBD5E1" : rs.completo ? "#059669" : "#B45309", fontWeight:600 }}>
+                            <span style={{ flexShrink:0, color: !its.length ? "var(--mg-line-strong)" : rs.completo ? "var(--mg-ok)" : "var(--mg-warn)", fontWeight:600 }}>
                               {creandoSec === sec.key ? "Abriendo..." : !its.length ? "—" : rs.completo ? <><Icono n="check" /> {its.length}</> : [rs.faltaPedir.length && `${rs.faltaPedir.length} pedir`, rs.faltaRecibir.length && `${rs.faltaRecibir.length} recibir`].filter(Boolean).join(" · ") || `${its.length}`}
                             </span>
                           </div>
@@ -660,7 +660,7 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
                     </div>
                   )}
                   {itemsCoinc.length > 0 && (
-                    <div style={{ marginTop:10, padding:"8px 10px", background:"#FEFCE8", border:"1px solid #FDE68A", borderRadius:8, fontSize:12, color:"#713F12" }}>
+                    <div style={{ marginTop:10, padding:"8px 10px", background:"var(--mg-warn-soft)", border:"1px solid var(--mg-warn-line)", borderRadius:8, fontSize:12, color:"var(--mg-warn-strong)" }}>
                       <div style={{ fontWeight:700, marginBottom:4 }}><Icono n="buscar" /> {itemsCoinc.length} material{itemsCoinc.length !== 1 ? "es" : ""} coincide{itemsCoinc.length !== 1 ? "n" : ""}:</div>
                       {itemsCoinc.slice(0, 4).map(({ it, seccion }) => (
                         <div key={it.id} style={{ display:"flex", justifyContent:"space-between", gap:8, padding:"2px 0" }}>
@@ -668,7 +668,7 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
                           <span style={{ flexShrink:0, fontWeight:600, color:(ESTADO_MAT_COLORS[it.estado] || ESTADO_MAT_COLORS.pendiente).text }}>{ESTADOS_MAT[it.estado || "pendiente"]}</span>
                         </div>
                       ))}
-                      {itemsCoinc.length > 4 && <div style={{ color:"#A16207", marginTop:2 }}>y {itemsCoinc.length - 4} más…</div>}
+                      {itemsCoinc.length > 4 && <div style={{ color:"var(--mg-warn-strong)", marginTop:2 }}>y {itemsCoinc.length - 4} más…</div>}
                     </div>
                   )}
                 </div>
@@ -695,35 +695,35 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
           <div onClick={e => e.target===e.currentTarget&&setSelected(null)} className="modal-fondo"
             style={{ position:"fixed", inset:0, background:"rgba(15,23,42,0.6)", backdropFilter:"blur(4px)", zIndex:200, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
             <CerrarConAtras onClose={() => setSelected(null)} />
-            <div className="modal-caja" style={{ background:"#ffffff", borderRadius:14, width:"100%", maxWidth:860, maxHeight:"92vh", overflowY:"auto", boxShadow:"0 24px 60px rgba(15,23,42,0.2)", display:"flex", flexDirection:"column" }}>
+            <div className="modal-caja" style={{ background:"var(--mg-surface)", borderRadius:14, width:"100%", maxWidth:860, maxHeight:"92vh", overflowY:"auto", boxShadow:"0 24px 60px rgba(15,23,42,0.2)", display:"flex", flexDirection:"column" }}>
               {/* Header */}
-              <div style={{ padding:"18px 24px", borderBottom:"1px solid #F1F5F9", position:"sticky", top:0, background:"#fff", zIndex:10 }}>
+              <div style={{ padding:"18px 24px", borderBottom:"1px solid var(--mg-surface-3)", position:"sticky", top:0, background:"var(--mg-surface)", zIndex:10 }}>
                 <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
                   <div>
-                    <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:17, fontWeight:700, color:"#1A2B4A", margin:0 }}>{g?.p ? g.p.nombre : selected.obra_nombre}</h2>
-                    {(g?.p ? g.p.lugar : selected.obra_lugar) && <div style={{ fontSize:12, color:"#94A3B8", marginTop:2 }}><Icono n="ubicacion" /> {g?.p ? g.p.lugar : selected.obra_lugar}</div>}
+                    <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:17, fontWeight:700, color:"var(--mg-text)", margin:0 }}>{g?.p ? g.p.nombre : selected.obra_nombre}</h2>
+                    {(g?.p ? g.p.lugar : selected.obra_lugar) && <div style={{ fontSize:12, color:"var(--mg-text-4)", marginTop:2 }}><Icono n="ubicacion" /> {g?.p ? g.p.lugar : selected.obra_lugar}</div>}
                   </div>
                   <div style={{ display:"flex", gap:8, alignItems:"center", flexWrap:"wrap", justifyContent:"flex-end" }}>
                     <button onClick={() => { setNotasEdit(selected.notas||""); setShowNotasModal(true); }}
-                      style={{ padding:"7px 12px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#64748B", fontSize:12, cursor:"pointer" }}><Icono n="nota" /> Notas</button>
+                      style={{ padding:"7px 12px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text-3)", fontSize:12, cursor:"pointer" }}><Icono n="nota" /> Notas</button>
                     <button onClick={() => generarPDFMateriales(esGeneral ? { ...selected, obra_nombre: `${selected.obra_nombre} — General de la obra` } : selected, entrega)}
-                      style={{ padding:"7px 14px", background:"#0F766E", border:"none", borderRadius:8, color:"#fff", fontSize:12, fontWeight:600, cursor:"pointer" }}><Icono n="descargar" /> PDF</button>
+                      style={{ padding:"7px 14px", background:"var(--mg-ok)", border:"none", borderRadius:8, color:"var(--mg-on-ink)", fontSize:12, fontWeight:600, cursor:"pointer" }}><Icono n="descargar" /> PDF</button>
                     {puedeImportar && <button onClick={() => setShowImportarIA(true)}
-                      style={{ padding:"7px 14px", background:"#F5F3FF", border:"1px solid #DDD6FE", borderRadius:8, color:"#7C3AED", fontSize:12, fontWeight:600, cursor:"pointer" }}><Icono n="ia" /> Cargar con Claude</button>}
+                      style={{ padding:"7px 14px", background:"var(--mg-violeta-soft)", border:"1px solid var(--mg-violeta-line)", borderRadius:8, color:"var(--mg-violeta)", fontSize:12, fontWeight:600, cursor:"pointer" }}><Icono n="ia" /> Cargar con Claude</button>}
                     <button onClick={() => contrastar()} disabled={contrastando} title="Busca en el inventario del pañol (StockScanner) los materiales que figuran como Falta pedir y reserva para esta obra los que hay"
-                      style={{ padding:"7px 12px", background:"#F5F3FF", border:"1px solid #DDD6FE", borderRadius:8, color:"#7C3AED", fontSize:12, fontWeight:600, cursor: contrastando ? "wait" : "pointer" }}>
+                      style={{ padding:"7px 12px", background:"var(--mg-violeta-soft)", border:"1px solid var(--mg-violeta-line)", borderRadius:8, color:"var(--mg-violeta)", fontSize:12, fontWeight:600, cursor: contrastando ? "wait" : "pointer" }}>
                       {contrastando ? "Revisando..." : <><Icono n="paquete" /> Revisar en pañol</>}
                     </button>
                     <button onClick={() => abrirItemModal()}
-                      style={{ padding:"7px 14px", background:"#1A2B4A", border:"none", borderRadius:8, color:"#fff", fontSize:12, fontWeight:600, cursor:"pointer" }}>+ Agregar</button>
+                      style={{ padding:"7px 14px", background:"var(--mg-text)", border:"none", borderRadius:8, color:"var(--mg-on-ink)", fontSize:12, fontWeight:600, cursor:"pointer" }}>+ Agregar</button>
                     {/* Los materiales de una entrega se archivan o eliminan desde Entregas */}
                     {!existentes.has(selected.obra_id) && !esGeneral && <button onClick={() => eliminarMaterial(selected.id)}
-                      style={{ padding:"7px 12px", background:"#FEF2F2", border:"1px solid #FECACA", borderRadius:8, color:"#DC2626", fontSize:12, fontWeight:600, cursor:"pointer" }}
-                      onMouseEnter={e=>e.currentTarget.style.background="#FEE2E2"} onMouseLeave={e=>e.currentTarget.style.background="#FEF2F2"}>
+                      style={{ padding:"7px 12px", background:"var(--mg-bad-soft)", border:"1px solid var(--mg-bad-line)", borderRadius:8, color:"var(--mg-bad)", fontSize:12, fontWeight:600, cursor:"pointer" }}
+                      onMouseEnter={e=>e.currentTarget.style.background="var(--mg-bad-soft)"} onMouseLeave={e=>e.currentTarget.style.background="var(--mg-bad-soft)"}>
                       <Icono n="basura" /> Eliminar
                     </button>}
                     <BotonFicha entrega={g?.p ? { proyecto_id: g.p.id, nombre: g.p.nombre } : entrega} />
-                    <button onClick={() => setSelected(null)} style={{ background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, width:34, height:34, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", color:"#64748B", fontSize:16 }}><Icono n="cerrar" /></button>
+                    <button onClick={() => setSelected(null)} style={{ background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, width:34, height:34, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", color:"var(--mg-text-3)", fontSize:16 }}><Icono n="cerrar" /></button>
                   </div>
                 </div>
                 {/* Secciones de la obra: los materiales generales y los de cada entrega */}
@@ -737,11 +737,11 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
                       return (
                         <button key={sec.key} role="tab" aria-selected={activo} onClick={() => !activo && abrirSeccion(g, sec)} disabled={!!creandoSec}
                           title={sec.general ? "Materiales de la obra en general, que no son de una entrega en particular" : `Materiales de ${sec.label}`}
-                          style={{ padding:"6px 11px", borderRadius:8, border:`1px solid ${activo ? "#1A2B4A" : "#E2E8F0"}`, background: activo ? "#1A2B4A" : "#F8FAFC", color: activo ? "#fff" : "#475569", fontSize:12, fontWeight:600, cursor: creandoSec ? "wait" : "pointer", display:"inline-flex", alignItems:"center", gap:6, fontFamily:"'Inter', sans-serif" }}>
+                          style={{ padding:"6px 11px", borderRadius:8, border:`1px solid ${activo ? "var(--mg-text)" : "var(--mg-line)"}`, background: activo ? "var(--mg-text)" : "var(--mg-surface-2)", color: activo ? "var(--mg-on-ink)" : "var(--mg-text-2)", fontSize:12, fontWeight:600, cursor: creandoSec ? "wait" : "pointer", display:"inline-flex", alignItems:"center", gap:6, fontFamily:"'Inter', sans-serif" }}>
                           {sec.label}
                           {sec.e && <span style={{ fontWeight:400, opacity:0.75 }}>{sec.e.estado === "terminado" ? "entregada" : sec.e.fecha ? fmtDateAixa(sec.e.fecha).slice(0, 5) : "sin fecha"}</span>}
                           {creandoSec === sec.key ? <span>…</span> : its.length > 0 && (
-                            <span style={{ fontSize:10, fontWeight:700, padding:"1px 6px", borderRadius:99, background: faltan ? "#FEF3C7" : "#D1FAE5", color: faltan ? "#B45309" : "#047857" }}>{faltan ? `faltan ${faltan}` : <Icono n="check" />}</span>
+                            <span style={{ fontSize:10, fontWeight:700, padding:"1px 6px", borderRadius:99, background: faltan ? "var(--mg-warn-soft)" : "var(--mg-ok-soft)", color: faltan ? "var(--mg-warn)" : "var(--mg-ok-strong)" }}>{faltan ? `faltan ${faltan}` : <Icono n="check" />}</span>
                           )}
                         </button>
                       );
@@ -749,30 +749,30 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
                   </div>
                 )}
                 {/* Entrega (desde Entregas) */}
-                <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:10, fontSize:12, color:"#64748B", flexWrap:"wrap" }}>
+                <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:10, fontSize:12, color:"var(--mg-text-3)", flexWrap:"wrap" }}>
                   {tandaSel ? (
-                    <span style={{ color: urgente?"#DC2626":"#64748B", fontWeight: urgente?700:500 }}>
+                    <span style={{ color: urgente?"var(--mg-bad)":"var(--mg-text-3)", fontWeight: urgente?700:500 }}>
                       <Icono n="fabrica" /> Tanda de producción "{tandaSel.tanda}" · <Icono n="calendario" /> {entrega
                         ? <>va con {entrega.etiqueta || "la entrega"} del {fmtDateAixa(entrega.fecha)} · {textoDiasEntrega(diasEntrega)}</>
                         : "sin entregas pendientes con fecha: no se avisa por fecha"}
                       {entregada && <span style={{ fontWeight:400 }}> · lo reservado en el pañol ya se descontó</span>}
                     </span>
                   ) : esGeneral ? (
-                    <span style={{ color: urgente?"#DC2626":"#64748B", fontWeight: urgente?700:500 }}>
+                    <span style={{ color: urgente?"var(--mg-bad)":"var(--mg-text-3)", fontWeight: urgente?700:500 }}>
                       <Icono n="calendario" /> {entrega
                         ? <>Avisa con la próxima entrega: {entrega.etiqueta || "entrega"} el {fmtDateAixa(entrega.fecha)} · {textoDiasEntrega(diasEntrega)}</>
                         : "No hay entregas pendientes con fecha: no se avisa por fecha"}
                       {entregada && <span style={{ fontWeight:400 }}> · lo reservado en el pañol se descontó con la primera entrega</span>}
                     </span>
                   ) : entrega ? (
-                    <span style={{ color: urgente?"#DC2626":"#64748B", fontWeight: urgente?700:500 }}>
+                    <span style={{ color: urgente?"var(--mg-bad)":"var(--mg-text-3)", fontWeight: urgente?700:500 }}>
                       <Icono n="calendario" /> Entrega: {entrega.fecha ? `${fmtDateAixa(entrega.fecha)}${entrega.estado !== "terminado" ? ` · ${textoDiasEntrega(diasEntrega)}` : " · entregada"}` : "sin fecha cargada en Entregas"}
                     </span>
                   ) : (
                     <>
                       <span><Icono n="calendario" /> Sin vincular a una obra de Entregas (no se puede alertar por fecha):</span>
                       <select value="" onChange={e => e.target.value && vincularEntrega(selected.id, e.target.value)} disabled={saving}
-                        style={{ padding:"4px 8px", borderRadius:6, border:"1px solid #E2E8F0", background:"#F8FAFC", color:"#1A2B4A", fontSize:12, outline:"none" }}>
+                        style={{ padding:"4px 8px", borderRadius:6, border:"1px solid var(--mg-line)", background:"var(--mg-surface-2)", color:"var(--mg-text)", fontSize:12, outline:"none" }}>
                         <option value="">— Vincular con… —</option>
                         {obrasVinculables.map(o => <option key={o.id} value={o.id}>{o.nombre}{o.fecha ? ` (${fmtDateAixa(o.fecha)})` : ""}</option>)}
                       </select>
@@ -784,17 +784,17 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
               {/* Control general */}
               {items.length > 0 && (
                 <div style={{ margin:"14px 24px 0", padding:"12px 16px", borderRadius:10,
-                  background: r.completo?"#ECFDF5":urgente?"#FEF2F2":"#FFFBEB",
-                  border:`1px solid ${r.completo?"#A7F3D0":urgente?"#FECACA":"#FDE68A"}` }}>
+                  background: r.completo?"var(--mg-ok-soft)":urgente?"var(--mg-bad-soft)":"var(--mg-warn-soft)",
+                  border:`1px solid ${r.completo?"var(--mg-ok-line)":urgente?"var(--mg-bad-line)":"var(--mg-warn-line)"}` }}>
                   {r.completo ? (
-                    <div style={{ fontSize:13, fontWeight:700, color:"#059669" }}><Icono n="checkCirculo" /> Están todos los materiales {esGeneral ? "generales de la obra" : tandaSel ? "de esta tanda" : g?.p ? "de esta entrega" : "para esta obra"} <span style={{ fontWeight:400 }}>({r.stock} en stock, {r.recibidos} recibidos)</span></div>
+                    <div style={{ fontSize:13, fontWeight:700, color:"var(--mg-ok)" }}><Icono n="checkCirculo" /> Están todos los materiales {esGeneral ? "generales de la obra" : tandaSel ? "de esta tanda" : g?.p ? "de esta entrega" : "para esta obra"} <span style={{ fontWeight:400 }}>({r.stock} en stock, {r.recibidos} recibidos)</span></div>
                   ) : (
                     <>
-                      <div style={{ fontSize:13, fontWeight:700, color: urgente?"#DC2626":"#B45309", marginBottom:6 }}>
+                      <div style={{ fontSize:13, fontWeight:700, color: urgente?"var(--mg-bad)":"var(--mg-warn)", marginBottom:6 }}>
                         <Icono n="alerta" /> {urgente ? `Faltan materiales y la entrega es en ${diasEntrega <= 0 ? "0" : diasEntrega} día${diasEntrega===1?"":"s"}${diasEntrega < 0 ? " (vencida)" : ""}` : "Faltan materiales"}
                       </div>
-                      {r.faltaPedir.length > 0 && <div style={{ fontSize:12, color:"#92400E", marginBottom:3 }}><Icono n="carrito" /> <strong>Falta pedir ({r.faltaPedir.length}):</strong> {r.faltaPedir.map(detalleFaltante).join(" · ")}</div>}
-                      {r.faltaRecibir.length > 0 && <div style={{ fontSize:12, color:"#1E40AF" }}><Icono n="camion" /> <strong>Falta recibir ({r.faltaRecibir.length}):</strong> {r.faltaRecibir.map(it => `${detalleFaltante(it)}${it.proveedor ? ` — ${it.proveedor}` : ""}${it.orden_pedido ? ` (ped. ${it.orden_pedido})` : ""}`).join(" · ")}</div>}
+                      {r.faltaPedir.length > 0 && <div style={{ fontSize:12, color:"var(--mg-warn-strong)", marginBottom:3 }}><Icono n="carrito" /> <strong>Falta pedir ({r.faltaPedir.length}):</strong> {r.faltaPedir.map(detalleFaltante).join(" · ")}</div>}
+                      {r.faltaRecibir.length > 0 && <div style={{ fontSize:12, color:"var(--mg-accent-strong)" }}><Icono n="camion" /> <strong>Falta recibir ({r.faltaRecibir.length}):</strong> {r.faltaRecibir.map(it => `${detalleFaltante(it)}${it.proveedor ? ` — ${it.proveedor}` : ""}${it.orden_pedido ? ` (ped. ${it.orden_pedido})` : ""}`).join(" · ")}</div>}
                     </>
                   )}
                 </div>
@@ -802,13 +802,13 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
 
               {/* Progress bar */}
               {items.length > 0 && (
-                <div style={{ padding:"10px 24px 0", background:"#fff" }}>
-                  <div style={{ display:"flex", justifyContent:"space-between", fontSize:11, color:"#94A3B8", marginBottom:4 }}>
+                <div style={{ padding:"10px 24px 0", background:"var(--mg-surface)" }}>
+                  <div style={{ display:"flex", justifyContent:"space-between", fontSize:11, color:"var(--mg-text-4)", marginBottom:4 }}>
                     <span>{items.length} ítem{items.length!==1?"s":""} cargados</span>
                     <span>{pct}% disponible (en stock o recibido)</span>
                   </div>
-                  <div style={{ height:6, background:"#F1F5F9", borderRadius:99, overflow:"hidden", marginBottom:12 }}>
-                    <div style={{ height:"100%", width:`${pct}%`, background: pct===100?"#059669":"#0F766E", borderRadius:99, transition:"width 0.4s" }} />
+                  <div style={{ height:6, background:"var(--mg-surface-3)", borderRadius:99, overflow:"hidden", marginBottom:12 }}>
+                    <div style={{ height:"100%", width:`${pct}%`, background: pct===100?"var(--mg-ok)":"var(--mg-ok)", borderRadius:99, transition:"width 0.4s" }} />
                   </div>
                 </div>
               )}
@@ -816,7 +816,7 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
               {/* Items list */}
               <div style={{ padding:"12px 24px 24px", flex:1 }}>
                 {items.length === 0 ? (
-                  <div style={{ textAlign:"center", padding:"48px 20px", color:"#94A3B8", fontSize:13 }}>
+                  <div style={{ textAlign:"center", padding:"48px 20px", color:"var(--mg-text-4)", fontSize:13 }}>
                     <div style={{ fontSize:28, marginBottom:10 }}><Icono n="madera" /></div>
                     Sin materiales cargados. Hacé clic en "+ Agregar" para empezar.
                   </div>
@@ -831,14 +831,14 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
                       const desplegado = abierto === it.id;
                       return (
                         <div key={it.id} onClick={() => setAbierto(desplegado ? null : it.id)} title={desplegado ? "Tocá para cerrar" : "Tocá para ver los archivos"}
-                          style={{ background: ok?"#F0FDF4":"#F8FAFC", border:`1px solid ${buscado?"#EAB308":desplegado?"#94A3B8":ok?"#A7F3D0":"#E2E8F0"}`, boxShadow: buscado?"0 0 0 2px #FEF08A":"none", borderRadius:10, padding:"14px 16px", cursor:"pointer" }}>
+                          style={{ background: ok?"var(--mg-ok-soft)":"var(--mg-surface-2)", border:`1px solid ${buscado?"var(--mg-warn)":desplegado?"var(--mg-text-4)":ok?"var(--mg-ok-line)":"var(--mg-line)"}`, boxShadow: buscado?"0 0 0 2px var(--mg-warn-line)":"none", borderRadius:10, padding:"14px 16px", cursor:"pointer" }}>
                           <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:10 }}>
                             <div style={{ flex:1 }}>
                               <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:6 }}>
-                                <div style={{ fontFamily:"'Sora', sans-serif", fontSize:14, fontWeight:700, color:"#1A2B4A" }}>{it.nombre}</div>
-                                {it.tipo && <div style={{ fontSize:11, padding:"2px 8px", borderRadius:5, background:"#F1F5F9", color:"#475569", border:"1px solid #E2E8F0" }}>{it.tipo}</div>}
+                                <div style={{ fontFamily:"'Sora', sans-serif", fontSize:14, fontWeight:700, color:"var(--mg-text)" }}>{it.nombre}</div>
+                                {it.tipo && <div style={{ fontSize:11, padding:"2px 8px", borderRadius:5, background:"var(--mg-surface-3)", color:"var(--mg-text-2)", border:"1px solid var(--mg-line)" }}>{it.tipo}</div>}
                               </div>
-                              <div style={{ display:"flex", flexWrap:"wrap", gap:12, fontSize:12, color:"#64748B" }}>
+                              <div style={{ display:"flex", flexWrap:"wrap", gap:12, fontSize:12, color:"var(--mg-text-3)" }}>
                                 {(it.cantidad||it.unidad) && <span><Icono n="paquete" /> {it.cantidad} {it.unidad}</span>}
                                 {medidas && <span><Icono n="regla" /> {medidas}</span>}
                                 {it.color && <span><Icono n="paleta" /> {it.color}</span>}
@@ -847,18 +847,18 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
                                 {it.proveedor && <span><Icono n="tienda" /> {it.proveedor}</span>}
                                 {it.orden_pedido && <span><Icono n="lista" /> Pedido {it.orden_pedido}</span>}
                                 {it.numero_remito && <span><Icono n="recibo" /> Remito {it.numero_remito}</span>}
-                                {it.estado === "parcial" && <span style={{ color:"#DC2626", fontWeight:600 }}><Icono n="alerta" /> {it.cantidad_recibida ? `Llegaron ${it.cantidad_recibida} de ${it.cantidad || "?"}` : "Llegó incompleto"}</span>}
-                                {archivos.length > 0 && <span style={{ color:"#0F766E", fontWeight:600 }}><Icono n="clip" /> {archivos.length} archivo{archivos.length !== 1 ? "s" : ""}</span>}
+                                {it.estado === "parcial" && <span style={{ color:"var(--mg-bad)", fontWeight:600 }}><Icono n="alerta" /> {it.cantidad_recibida ? `Llegaron ${it.cantidad_recibida} de ${it.cantidad || "?"}` : "Llegó incompleto"}</span>}
+                                {archivos.length > 0 && <span style={{ color:"var(--mg-ok)", fontWeight:600 }}><Icono n="clip" /> {archivos.length} archivo{archivos.length !== 1 ? "s" : ""}</span>}
                               </div>
-                              {it.notas && <div style={{ marginTop:6, fontSize:12, color:"#94A3B8", fontStyle:"italic" }}>"{it.notas}"</div>}
+                              {it.notas && <div style={{ marginTop:6, fontSize:12, color:"var(--mg-text-4)", fontStyle:"italic" }}>"{it.notas}"</div>}
                               {it.estado === "stock" && it.stock_ref?.codigo && (
-                                <div style={{ marginTop:6, fontSize:12, color: entregada ? "#059669" : "#7C3AED", fontWeight:600 }}>
+                                <div style={{ marginTop:6, fontSize:12, color: entregada ? "var(--mg-ok)" : "var(--mg-violeta)", fontWeight:600 }}>
                                   <Icono n={entregada ? "checkCirculo" : "bloqueado"} /> {entregada ? "Descontado del pañol" : "Reservado en el pañol"}: {it.stock_ref.cantidad} {it.stock_ref.unidad || ""} · {it.stock_ref.nombre}
-                                  {it.stock_ref.auto && <span style={{ fontWeight:400, color:"#94A3B8" }}> (automático)</span>}
+                                  {it.stock_ref.auto && <span style={{ fontWeight:400, color:"var(--mg-text-4)" }}> (automático)</span>}
                                 </div>
                               )}
                               {it.stock_aviso && (!it.estado || it.estado === "pendiente") && (
-                                <div style={{ marginTop:6, fontSize:12, color:"#92400E", background:"#FFFBEB", border:"1px solid #FDE68A", borderRadius:6, padding:"4px 8px" }}><Icono n="paquete" /> {it.stock_aviso}</div>
+                                <div style={{ marginTop:6, fontSize:12, color:"var(--mg-warn-strong)", background:"var(--mg-warn-soft)", border:"1px solid var(--mg-warn-line)", borderRadius:6, padding:"4px 8px" }}><Icono n="paquete" /> {it.stock_aviso}</div>
                               )}
                             </div>
                             <div onClick={e => e.stopPropagation()} style={{ display:"flex", flexDirection:"column", gap:6, alignItems:"flex-end", flexShrink:0, cursor:"default" }}>
@@ -871,17 +871,17 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
                               </select>
                               <div style={{ display:"flex", gap:6 }}>
                                 <button onClick={() => abrirItemModal(it)}
-                                  style={{ padding:"4px 10px", background:"#fff", border:"1px solid #E2E8F0", borderRadius:6, color:"#64748B", fontSize:11, cursor:"pointer" }}>Editar</button>
+                                  style={{ padding:"4px 10px", background:"var(--mg-surface)", border:"1px solid var(--mg-line)", borderRadius:6, color:"var(--mg-text-3)", fontSize:11, cursor:"pointer" }}>Editar</button>
                                 <button onClick={() => eliminarItem(it.id)}
-                                  style={{ padding:"4px 8px", background:"#FEF2F2", border:"1px solid #FECACA", borderRadius:6, color:"#DC2626", fontSize:11, cursor:"pointer" }}><Icono n="cerrar" /></button>
+                                  style={{ padding:"4px 8px", background:"var(--mg-bad-soft)", border:"1px solid var(--mg-bad-line)", borderRadius:6, color:"var(--mg-bad)", fontSize:11, cursor:"pointer" }}><Icono n="cerrar" /></button>
                               </div>
                             </div>
                           </div>
                           {desplegado && (
-                            <div onClick={e => e.stopPropagation()} style={{ marginTop:12, paddingTop:12, borderTop:"1px solid #E2E8F0", cursor:"default" }}>
-                              <div style={{ fontSize:12, fontWeight:600, color:"#475569", marginBottom:8 }}><Icono n="clip" /> Archivos</div>
+                            <div onClick={e => e.stopPropagation()} style={{ marginTop:12, paddingTop:12, borderTop:"1px solid var(--mg-line)", cursor:"default" }}>
+                              <div style={{ fontSize:12, fontWeight:600, color:"var(--mg-text-2)", marginBottom:8 }}><Icono n="clip" /> Archivos</div>
                               {archivos.length === 0 ? (
-                                <div style={{ fontSize:12, color:"#94A3B8" }}>Este material no tiene archivos. Tocá "Editar" para agregar.</div>
+                                <div style={{ fontSize:12, color:"var(--mg-text-4)" }}>Este material no tiene archivos. Tocá "Editar" para agregar.</div>
                               ) : <ListaArchivos archivos={archivos} onFoto={f => { const fotos = archivos.filter(esImagen); setVisor({ fotos, inicio: fotos.indexOf(f) }); }} />}
                             </div>
                           )}
@@ -905,11 +905,11 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
         <div onClick={e => e.target===e.currentTarget&&cerrarItemModal()} className="modal-fondo"
           style={{ position:"fixed", inset:0, background:"rgba(15,23,42,0.65)", zIndex:300, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
           <CerrarConAtras onClose={cerrarItemModal} />
-          <div className="modal-caja" style={{ background:"#fff", borderRadius:14, width:"100%", maxWidth:560, maxHeight:"90vh", overflowY:"auto", padding:24, boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
-            <h3 style={{ fontFamily:"'Sora', sans-serif", fontSize:16, fontWeight:700, color:"#1A2B4A", margin:"0 0 14px" }}>{editingItem ? "Editar material" : "Agregar material"}</h3>
+          <div className="modal-caja" style={{ background:"var(--mg-surface)", borderRadius:14, width:"100%", maxWidth:560, maxHeight:"90vh", overflowY:"auto", padding:24, boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
+            <h3 style={{ fontFamily:"'Sora', sans-serif", fontSize:16, fontWeight:700, color:"var(--mg-text)", margin:"0 0 14px" }}>{editingItem ? "Editar material" : "Agregar material"}</h3>
             {/* Un material nuevo siempre entra como "Falta pedir": quien controla el stock del pañol lo marca después como "En stock" si ya está */}
             {!editingItem && (
-              <div style={{ padding:"9px 12px", borderRadius:8, background:"#FFF7ED", border:"1px solid #FDE68A", color:"#92400E", fontSize:12, marginBottom:16, display:"flex", alignItems:"center", gap:6 }}>
+              <div style={{ padding:"9px 12px", borderRadius:8, background:"var(--mg-warn-soft)", border:"1px solid var(--mg-warn-line)", color:"var(--mg-warn-strong)", fontSize:12, marginBottom:16, display:"flex", alignItems:"center", gap:6 }}>
                 <Icono n="carrito" /> Se carga como <b>Falta pedir</b>. Quien controla el pañol lo marca como "En stock" si ya está.
               </div>
             )}
@@ -920,25 +920,25 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
                   <button key={op.label} type="button"
                     onClick={() => setItemData(d => ({ ...d, estado: op.stock ? "stock" : (d.estado === "stock" ? "pendiente" : d.estado) }))}
                     style={{ flex:1, padding:"10px", borderRadius:8, fontSize:13, fontWeight:600, cursor:"pointer",
-                      border:`1.5px solid ${activo ? (op.stock?"#7C3AED":"#D97706") : "#E2E8F0"}`,
-                      background: activo ? (op.stock?"#F5F3FF":"#FFF7ED") : "#F8FAFC",
-                      color: activo ? (op.stock?"#7C3AED":"#D97706") : "#64748B", display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}><Icono n={op.icono} />{op.label}</button>
+                      border:`1.5px solid ${activo ? (op.stock?"var(--mg-violeta)":"var(--mg-warn)") : "var(--mg-line)"}`,
+                      background: activo ? (op.stock?"var(--mg-violeta-soft)":"var(--mg-warn-soft)") : "var(--mg-surface-2)",
+                      color: activo ? (op.stock?"var(--mg-violeta)":"var(--mg-warn)") : "var(--mg-text-3)", display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}><Icono n={op.icono} />{op.label}</button>
                 );
               })}
             </div>}
             {editingItem && seccionesMover.length > 1 && (
               <div style={{ marginBottom:14 }}>
-                <label style={{ display:"block", fontSize:12, fontWeight:600, color:"#475569", marginBottom:5 }}>Va en</label>
+                <label style={{ display:"block", fontSize:12, fontWeight:600, color:"var(--mg-text-2)", marginBottom:5 }}>Va en</label>
                 <select value={itemData._destino || seccionActual?.key || ""} onChange={e => setItemData(d => ({ ...d, _destino: e.target.value }))} style={siSm}>
                   {seccionesMover.map(sec => <option key={sec.key} value={sec.key}>{sec.label}{sec.e ? ` (${sec.e.estado === "terminado" ? "entregada" : sec.e.fecha ? fmtDateAixa(sec.e.fecha) : "sin fecha"})` : ""}</option>)}
                 </select>
-                {itemData._destino && itemData._destino !== seccionActual?.key && <div style={{ fontSize:11, color:"#64748B", marginTop:4 }}>Al guardar, el material (con sus archivos y su reserva del pañol) pasa a esa sección.</div>}
+                {itemData._destino && itemData._destino !== seccionActual?.key && <div style={{ fontSize:11, color:"var(--mg-text-3)", marginTop:4 }}>Al guardar, el material (con sus archivos y su reserva del pañol) pasa a esa sección.</div>}
               </div>
             )}
             <div className="grid-form" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               {CAMPOS_ITEM.map(f => (
                 <div key={f.key} style={{ gridColumn: f.full ? "1 / -1" : "auto" }}>
-                  <label style={{ display:"block", fontSize:12, fontWeight:600, color:"#475569", marginBottom:5 }}>{f.label}</label>
+                  <label style={{ display:"block", fontSize:12, fontWeight:600, color:"var(--mg-text-2)", marginBottom:5 }}>{f.label}</label>
                   {f.type === "combo" ? (
                     <>
                       <input list={`mat-opts-${f.key}`} value={itemData[f.key]||""} onChange={e => setItemData(d=>({...d,[f.key]:e.target.value}))} style={siSm} placeholder={f.ph||""} />
@@ -965,13 +965,13 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
             <PanolMaterial itemData={itemData} setItemData={setItemData} nuevo={!editingItem} entregada={listaEntregada(selected, entregas, tandas)} />
             {/* Archivos del material (PDF, fotos, planos, planillas...) */}
             <div style={{ marginTop:16 }}>
-              <label style={{ display:"block", fontSize:12, fontWeight:600, color:"#475569", marginBottom:5 }}>Archivos</label>
+              <label style={{ display:"block", fontSize:12, fontWeight:600, color:"var(--mg-text-2)", marginBottom:5 }}>Archivos</label>
               <div onClick={() => !subiendoArch && archRef.current?.click()}
                 onDragOver={e => e.preventDefault()}
                 onDrop={e => { e.preventDefault(); if (!subiendoArch) subirArchivosItem([...e.dataTransfer.files]); }}
-                style={{ border:"2px dashed #CBD5E1", borderRadius:10, padding:"14px 12px", textAlign:"center", cursor: subiendoArch ? "wait" : "pointer", background:"#F8FAFC" }}>
-                <div style={{ fontSize:13, fontWeight:600, color:"#1A2B4A" }}>{subiendoArch ? <><Icono n="reloj_arena" /> Subiendo...</> : <><Icono n="clip" /> Adjuntar archivos</>}</div>
-                <div style={{ fontSize:11, color:"#94A3B8", marginTop:2 }}>PDF, fotos (JPG/PNG), planos, Excel... Podés elegir varios.</div>
+                style={{ border:"2px dashed var(--mg-line-strong)", borderRadius:10, padding:"14px 12px", textAlign:"center", cursor: subiendoArch ? "wait" : "pointer", background:"var(--mg-surface-2)" }}>
+                <div style={{ fontSize:13, fontWeight:600, color:"var(--mg-text)" }}>{subiendoArch ? <><Icono n="reloj_arena" /> Subiendo...</> : <><Icono n="clip" /> Adjuntar archivos</>}</div>
+                <div style={{ fontSize:11, color:"var(--mg-text-4)", marginTop:2 }}>PDF, fotos (JPG/PNG), planos, Excel... Podés elegir varios.</div>
                 <input ref={archRef} type="file" multiple style={{ display:"none" }}
                   onChange={e => { subirArchivosItem([...(e.target.files || [])]); e.target.value = ""; }} />
               </div>
@@ -980,9 +980,9 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
               )}
             </div>
             <div style={{ display:"flex", gap:10, marginTop:20 }}>
-              <button onClick={cerrarItemModal} disabled={subiendoArch} style={{ flex:1, padding:"10px", border:"1px solid #E2E8F0", borderRadius:8, background:"#F8FAFC", color:"#64748B", cursor: subiendoArch ? "not-allowed" : "pointer", fontSize:13 }}>Cancelar</button>
+              <button onClick={cerrarItemModal} disabled={subiendoArch} style={{ flex:1, padding:"10px", border:"1px solid var(--mg-line)", borderRadius:8, background:"var(--mg-surface-2)", color:"var(--mg-text-3)", cursor: subiendoArch ? "not-allowed" : "pointer", fontSize:13 }}>Cancelar</button>
               <button onClick={guardarItem} disabled={saving || subiendoArch}
-                style={{ flex:1, padding:"10px", border:"none", borderRadius:8, background: saving || subiendoArch?"#94A3B8":"#1A2B4A", color:"#fff", cursor: saving || subiendoArch?"not-allowed":"pointer", fontSize:13, fontWeight:600 }}>{saving?"Guardando...":subiendoArch?"Subiendo archivos...":editingItem?"Actualizar":"Agregar"}</button>
+                style={{ flex:1, padding:"10px", border:"none", borderRadius:8, background: saving || subiendoArch?"var(--mg-text-4)":"var(--mg-text)", color:"var(--mg-on-ink)", cursor: saving || subiendoArch?"not-allowed":"pointer", fontSize:13, fontWeight:600 }}>{saving?"Guardando...":subiendoArch?"Subiendo archivos...":editingItem?"Actualizar":"Agregar"}</button>
             </div>
           </div>
         </div>
@@ -993,14 +993,14 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
         <div onClick={e => e.target===e.currentTarget&&setShowNotasModal(false)} className="modal-fondo"
           style={{ position:"fixed", inset:0, background:"rgba(15,23,42,0.65)", zIndex:300, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
           <CerrarConAtras onClose={() => setShowNotasModal(false)} />
-          <div className="modal-caja" style={{ background:"#fff", borderRadius:14, width:"100%", maxWidth:400, padding:24, boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
-            <h3 style={{ fontFamily:"'Sora', sans-serif", fontSize:16, fontWeight:700, color:"#1A2B4A", margin:"0 0 14px" }}>Notas de la obra</h3>
+          <div className="modal-caja" style={{ background:"var(--mg-surface)", borderRadius:14, width:"100%", maxWidth:400, padding:24, boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
+            <h3 style={{ fontFamily:"'Sora', sans-serif", fontSize:16, fontWeight:700, color:"var(--mg-text)", margin:"0 0 14px" }}>Notas de la obra</h3>
             <textarea value={notasEdit} onChange={e=>setNotasEdit(e.target.value)} rows={5}
               style={{ ...si, resize:"vertical", lineHeight:1.5 }} placeholder="Aclaraciones generales sobre los materiales..." />
             <div style={{ display:"flex", gap:10, marginTop:16 }}>
-              <button onClick={() => setShowNotasModal(false)} style={{ flex:1, padding:"10px", border:"1px solid #E2E8F0", borderRadius:8, background:"#F8FAFC", color:"#64748B", cursor:"pointer", fontSize:13 }}>Cancelar</button>
+              <button onClick={() => setShowNotasModal(false)} style={{ flex:1, padding:"10px", border:"1px solid var(--mg-line)", borderRadius:8, background:"var(--mg-surface-2)", color:"var(--mg-text-3)", cursor:"pointer", fontSize:13 }}>Cancelar</button>
               <button onClick={async () => { if (await guardarLista(selected.id, { notas: notasEdit })) setShowNotasModal(false); }} disabled={saving}
-                style={{ flex:1, padding:"10px", border:"none", borderRadius:8, background:"#1A2B4A", color:"#fff", cursor:"pointer", fontSize:13, fontWeight:600 }}>Guardar</button>
+                style={{ flex:1, padding:"10px", border:"none", borderRadius:8, background:"var(--mg-text)", color:"var(--mg-on-ink)", cursor:"pointer", fontSize:13, fontWeight:600 }}>Guardar</button>
             </div>
           </div>
         </div>
@@ -1021,31 +1021,31 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
 function ListaArchivos({ archivos, onFoto, onQuitar }) {
   // Las URLs públicas de Supabase aceptan ?download= para bajar el archivo con su nombre
   const urlDescarga = f => `${f.url}?download=${encodeURIComponent(f.name || "archivo")}`;
-  const link = { fontSize:11, color:"#2563EB", textDecoration:"none", fontWeight:600, whiteSpace:"nowrap" };
+  const link = { fontSize:11, color:"var(--mg-accent)", textDecoration:"none", fontWeight:600, whiteSpace:"nowrap" };
   return (
-    <div style={{ border:"1px solid #E2E8F0", borderRadius:10, overflow:"hidden", background:"#fff" }}>
+    <div style={{ border:"1px solid var(--mg-line)", borderRadius:10, overflow:"hidden", background:"var(--mg-surface)" }}>
       {archivos.map((f, i) => {
         const img = esImagen(f);
         return (
-          <div key={f.path || f.url} style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 10px", borderBottom: i < archivos.length - 1 ? "1px solid #F1F5F9" : "none" }}>
+          <div key={f.path || f.url} style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 10px", borderBottom: i < archivos.length - 1 ? "1px solid var(--mg-surface-3)" : "none" }}>
             {img ? (
               <img src={f.url} alt={f.name} onClick={() => onFoto ? onFoto(f) : window.open(f.url, "_blank", "noopener")}
-                style={{ width:44, height:44, objectFit:"cover", borderRadius:6, border:"1px solid #E2E8F0", cursor:"pointer", flexShrink:0 }} />
+                style={{ width:44, height:44, objectFit:"cover", borderRadius:6, border:"1px solid var(--mg-line)", cursor:"pointer", flexShrink:0 }} />
             ) : (
-              <div style={{ width:44, height:44, borderRadius:6, background:"#F1F5F9", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+              <div style={{ width:44, height:44, borderRadius:6, background:"var(--mg-surface-3)", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
                 <Icono n={extArchivo(f.name) === "pdf" ? "documento" : ["xls","xlsx","xlsm","csv","ods"].includes(extArchivo(f.name)) ? "grafico" : "archivo"} tam={20} color="#64748B" />
               </div>
             )}
             <div style={{ flex:1, minWidth:0 }}>
-              <div style={{ fontSize:13, fontWeight:500, color:"#1A2B4A", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{f.name}</div>
-              {f.size ? <div style={{ fontSize:11, color:"#94A3B8" }}>{fmtTam(f.size)}</div> : null}
+              <div style={{ fontSize:13, fontWeight:500, color:"var(--mg-text)", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{f.name}</div>
+              {f.size ? <div style={{ fontSize:11, color:"var(--mg-text-4)" }}>{fmtTam(f.size)}</div> : null}
             </div>
             {img && onFoto
               ? <button onClick={() => onFoto(f)} style={{ ...link, background:"none", border:"none", cursor:"pointer", padding:0 }}>Ver</button>
               : <a href={f.url} target="_blank" rel="noreferrer" style={link}>Ver</a>}
             <a href={urlDescarga(f)} download={f.name} style={link}>Descargar</a>
-            {onQuitar && <button onClick={() => onQuitar(f.path)} title="Quitar" style={{ background:"none", border:"none", color:"#CBD5E1", cursor:"pointer", fontSize:16, padding:"0 2px" }}
-              onMouseEnter={e => e.currentTarget.style.color="#EF4444"} onMouseLeave={e => e.currentTarget.style.color="#CBD5E1"}><Icono n="cerrar" /></button>}
+            {onQuitar && <button onClick={() => onQuitar(f.path)} title="Quitar" style={{ background:"none", border:"none", color:"var(--mg-line-strong)", cursor:"pointer", fontSize:16, padding:"0 2px" }}
+              onMouseEnter={e => e.currentTarget.style.color="var(--mg-bad)"} onMouseLeave={e => e.currentTarget.style.color="var(--mg-line-strong)"}><Icono n="cerrar" /></button>}
           </div>
         );
       })}
@@ -1093,36 +1093,36 @@ function PanolMaterial({ itemData, setItemData, nuevo, entregada }) {
   }
   function quitar() { setItemData(d => ({ ...d, stock_ref: null, estado: d.estado === "stock" ? "pendiente" : d.estado })); }
   const prodActual = ref && (productos || []).find(p => p.codigo === ref.codigo);
-  const btn = { padding:"5px 10px", borderRadius:6, border:"1px solid #DDD6FE", background:"#fff", color:"#7C3AED", fontSize:12, fontWeight:600, cursor:"pointer" };
+  const btn = { padding:"5px 10px", borderRadius:6, border:"1px solid var(--mg-violeta-line)", background:"var(--mg-surface)", color:"var(--mg-violeta)", fontSize:12, fontWeight:600, cursor:"pointer" };
   return (
-    <div style={{ marginTop:16, padding:"12px 14px", borderRadius:10, border:"1px solid #DDD6FE", background:"#FAF5FF" }}>
-      <div style={{ fontSize:12, fontWeight:700, color:"#6D28D9", marginBottom:6 }}><Icono n="paquete" /> Pañol (StockScanner)</div>
-      {error && <div style={{ fontSize:12, color:"#DC2626", marginBottom:6 }}>No se pudo leer el pañol: {error}</div>}
-      {entregada && ref && <div style={{ fontSize:11, color:"#64748B", marginBottom:6 }}>La entrega ya figura entregada: lo reservado ya se descontó del pañol y cambiarlo acá no lo vuelve a mover.</div>}
+    <div style={{ marginTop:16, padding:"12px 14px", borderRadius:10, border:"1px solid var(--mg-violeta-line)", background:"var(--mg-violeta-soft)" }}>
+      <div style={{ fontSize:12, fontWeight:700, color:"var(--mg-violeta)", marginBottom:6 }}><Icono n="paquete" /> Pañol (StockScanner)</div>
+      {error && <div style={{ fontSize:12, color:"var(--mg-bad)", marginBottom:6 }}>No se pudo leer el pañol: {error}</div>}
+      {entregada && ref && <div style={{ fontSize:11, color:"var(--mg-text-3)", marginBottom:6 }}>La entrega ya figura entregada: lo reservado ya se descontó del pañol y cambiarlo acá no lo vuelve a mover.</div>}
       {ref ? (
         <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
           <div style={{ flex:"1 1 200px", minWidth:0 }}>
-            <div style={{ fontSize:13, fontWeight:600, color:"#1A2B4A" }}>{ref.nombre} <span style={{ fontWeight:400, color:"#94A3B8", fontSize:11 }}>{ref.codigo}</span></div>
-            <div style={{ fontSize:11, color:"#64748B" }}>
+            <div style={{ fontSize:13, fontWeight:600, color:"var(--mg-text)" }}>{ref.nombre} <span style={{ fontWeight:400, color:"var(--mg-text-4)", fontSize:11 }}>{ref.codigo}</span></div>
+            <div style={{ fontSize:11, color:"var(--mg-text-3)" }}>
               {enStock ? (ref.auto ? "Reservado automáticamente" : "Reservado a mano") : "Vinculado, sin reservar (el material no está \"En stock\")"}
               {prodActual ? ` · en el pañol: ${prodActual.stock} (disponible ${disp(prodActual)})` : productos ? " · ya no está en el inventario" : ""}
             </div>
           </div>
-          <label style={{ fontSize:12, color:"#475569", display:"flex", alignItems:"center", gap:6 }}>Reservar
+          <label style={{ fontSize:12, color:"var(--mg-text-2)", display:"flex", alignItems:"center", gap:6 }}>Reservar
             <input type="number" min="1" step="1" value={ref.cantidad ?? ""} onChange={e => setItemData(d => ({ ...d, stock_ref: { ...d.stock_ref, cantidad: e.target.value === "" ? "" : Math.max(1, Math.ceil(Number(e.target.value) || 1)) } }))}
-              style={{ width:70, padding:"5px 8px", borderRadius:6, border:"1px solid #DDD6FE", fontSize:12 }} />
+              style={{ width:70, padding:"5px 8px", borderRadius:6, border:"1px solid var(--mg-violeta-line)", fontSize:12 }} />
             {ref.unidad || ""}
           </label>
           <button type="button" style={btn} onClick={() => setEligiendo(v => !v)}>Cambiar</button>
-          {!enStock && itemData.stock_aviso && <div style={{ flexBasis:"100%", fontSize:12, color:"#92400E" }}>{itemData.stock_aviso} Queda en "Falta pedir"; se reserva solo cuando haya (botón "Revisar en pañol").</div>}
+          {!enStock && itemData.stock_aviso && <div style={{ flexBasis:"100%", fontSize:12, color:"var(--mg-warn-strong)" }}>{itemData.stock_aviso} Queda en "Falta pedir"; se reserva solo cuando haya (botón "Revisar en pañol").</div>}
           {enStock && prodActual && disp(prodActual) < (Number(ref.cantidad) || 0) && (
-            <div style={{ flexBasis:"100%", fontSize:12, color:"#DC2626" }}>Ojo: en el pañol hay solo {Math.max(0, disp(prodActual))} disponibles. Si lo dejás "En stock" se reserva igual y el pañol queda en negativo; si no está, marcá "Hay que pedirlo".</div>
+            <div style={{ flexBasis:"100%", fontSize:12, color:"var(--mg-bad)" }}>Ojo: en el pañol hay solo {Math.max(0, disp(prodActual))} disponibles. Si lo dejás "En stock" se reserva igual y el pañol queda en negativo; si no está, marcá "Hay que pedirlo".</div>
           )}
-          <button type="button" style={{ ...btn, color:"#DC2626", borderColor:"#FECACA" }} onClick={quitar}>Quitar</button>
+          <button type="button" style={{ ...btn, color:"var(--mg-bad)", borderColor:"var(--mg-bad-line)" }} onClick={quitar}>Quitar</button>
         </div>
       ) : (
         <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-          <div style={{ flex:1, fontSize:12, color:"#64748B" }}>
+          <div style={{ flex:1, fontSize:12, color:"var(--mg-text-3)" }}>
             {itemData.stock_aviso || (nuevo ? "Al guardar se busca solo en el pañol; también podés elegir el producto ahora." : "Sin producto del pañol vinculado. Elegilo para reservarlo, o usá \"Revisar en pañol\" en la obra.")}
           </div>
           <button type="button" style={btn} onClick={() => setEligiendo(v => !v)}>Elegir producto</button>
@@ -1131,20 +1131,20 @@ function PanolMaterial({ itemData, setItemData, nuevo, entregada }) {
       {eligiendo && (
         <div style={{ marginTop:10 }}>
           <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar en el inventario (nombre, código, marca)..."
-            style={{ width:"100%", padding:"8px 10px", borderRadius:8, border:"1px solid #DDD6FE", fontSize:12, boxSizing:"border-box", outline:"none" }} />
-          <div style={{ maxHeight:220, overflowY:"auto", marginTop:6, border:"1px solid #EDE9FE", borderRadius:8, background:"#fff" }}>
-            {productos === null ? <div style={{ padding:10, fontSize:12, color:"#94A3B8" }}>Cargando inventario...</div>
-              : !filtrados.length ? <div style={{ padding:10, fontSize:12, color:"#94A3B8" }}>Ningún producto coincide.</div>
+            style={{ width:"100%", padding:"8px 10px", borderRadius:8, border:"1px solid var(--mg-violeta-line)", fontSize:12, boxSizing:"border-box", outline:"none" }} />
+          <div style={{ maxHeight:220, overflowY:"auto", marginTop:6, border:"1px solid var(--mg-violeta-soft)", borderRadius:8, background:"var(--mg-surface)" }}>
+            {productos === null ? <div style={{ padding:10, fontSize:12, color:"var(--mg-text-4)" }}>Cargando inventario...</div>
+              : !filtrados.length ? <div style={{ padding:10, fontSize:12, color:"var(--mg-text-4)" }}>Ningún producto coincide.</div>
               : filtrados.map(p => {
                 const d = disp(p);
                 return (
-                  <div key={p.codigo} onClick={() => elegir(p)} style={{ display:"flex", gap:8, alignItems:"center", padding:"7px 10px", cursor:"pointer", borderBottom:"1px solid #F5F3FF" }}
-                    onMouseEnter={e => e.currentTarget.style.background = "#F5F3FF"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+                  <div key={p.codigo} onClick={() => elegir(p)} style={{ display:"flex", gap:8, alignItems:"center", padding:"7px 10px", cursor:"pointer", borderBottom:"1px solid var(--mg-violeta-soft)" }}
+                    onMouseEnter={e => e.currentTarget.style.background = "var(--mg-violeta-soft)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
                     <div style={{ flex:1, minWidth:0 }}>
-                      <div style={{ fontSize:12, color:"#1A2B4A", fontWeight:500, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.nombre}</div>
-                      <div style={{ fontSize:11, color:"#94A3B8" }}>{p.codigo}{p.marca ? ` · ${p.marca}` : ""}{p.reservado ? ` · ${p.reservado} reservado para otras obras` : ""}</div>
+                      <div style={{ fontSize:12, color:"var(--mg-text)", fontWeight:500, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.nombre}</div>
+                      <div style={{ fontSize:11, color:"var(--mg-text-4)" }}>{p.codigo}{p.marca ? ` · ${p.marca}` : ""}{p.reservado ? ` · ${p.reservado} reservado para otras obras` : ""}</div>
                     </div>
-                    <span style={{ fontSize:12, fontWeight:700, color: d >= (cantMaterial || 1) ? "#059669" : d > 0 ? "#D97706" : "#DC2626", whiteSpace:"nowrap" }}>{d} {p.unidad || ""} disp.</span>
+                    <span style={{ fontSize:12, fontWeight:700, color: d >= (cantMaterial || 1) ? "var(--mg-ok)" : d > 0 ? "var(--mg-warn)" : "var(--mg-bad)", whiteSpace:"nowrap" }}>{d} {p.unidad || ""} disp.</span>
                   </div>
                 );
               })}

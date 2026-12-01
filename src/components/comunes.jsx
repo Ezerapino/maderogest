@@ -32,17 +32,17 @@ export function EnviarPorMail({ enviar, deshabilitado, motivo, estiloBoton }) {
       {abierto && (
         <div onClick={e => e.target === e.currentTarget && cerrar()} className="modal-fondo" style={{ position:"fixed", inset:0, background:"rgba(15,23,42,0.6)", zIndex:900, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
           <CerrarConAtras onClose={() => cerrar()} />
-          <div className="modal-caja" style={{ background:"#fff", borderRadius:14, width:"100%", maxWidth:440, padding:24, boxShadow:"0 24px 60px rgba(15,23,42,0.25)", fontFamily:"'Inter', sans-serif", textTransform:"none", letterSpacing:0 }}>
-            <h3 style={{ fontFamily:"'Sora', sans-serif", fontSize:16, fontWeight:700, color:"#1A2B4A", margin:"0 0 6px" }}><Icono n="mail" /> Enviar por mail</h3>
-            <p style={{ fontSize:12, color:"#64748B", margin:"0 0 14px", lineHeight:1.5 }}>Sale de la casilla de alertas a la lista de avisos. Si agregás destinatarios (por ejemplo el cliente o el arquitecto), les llega a ellos y la lista va en copia.</p>
-            <label style={{ display:"block", fontSize:12, fontWeight:600, color:"#475569", marginBottom:6 }}>Para (opcional)</label>
+          <div className="modal-caja" style={{ background:"var(--mg-surface)", borderRadius:14, width:"100%", maxWidth:440, padding:24, boxShadow:"0 24px 60px rgba(15,23,42,0.25)", fontFamily:"'Inter', sans-serif", textTransform:"none", letterSpacing:0 }}>
+            <h3 style={{ fontFamily:"'Sora', sans-serif", fontSize:16, fontWeight:700, color:"var(--mg-text)", margin:"0 0 6px" }}><Icono n="mail" /> Enviar por mail</h3>
+            <p style={{ fontSize:12, color:"var(--mg-text-3)", margin:"0 0 14px", lineHeight:1.5 }}>Sale de la casilla de alertas a la lista de avisos. Si agregás destinatarios (por ejemplo el cliente o el arquitecto), les llega a ellos y la lista va en copia.</p>
+            <label style={{ display:"block", fontSize:12, fontWeight:600, color:"var(--mg-text-2)", marginBottom:6 }}>Para (opcional)</label>
             <input value={para} onChange={e => setPara(e.target.value)} placeholder="cliente@empresa.com, otro@empresa.com" disabled={enviando}
-              style={{ width:"100%", padding:"10px 13px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#1A2B4A", fontSize:13, outline:"none", boxSizing:"border-box" }} />
-            {resultado && <div style={{ marginTop:12, padding:"9px 12px", borderRadius:8, fontSize:12, background: resultado.ok ? "#ECFDF5" : "#FEF2F2", color: resultado.ok ? "#059669" : "#DC2626", border:`1px solid ${resultado.ok ? "#A7F3D0" : "#FECACA"}` }}>{resultado.texto}</div>}
+              style={{ width:"100%", padding:"10px 13px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text)", fontSize:13, outline:"none", boxSizing:"border-box" }} />
+            {resultado && <div style={{ marginTop:12, padding:"9px 12px", borderRadius:8, fontSize:12, background: resultado.ok ? "var(--mg-ok-soft)" : "var(--mg-bad-soft)", color: resultado.ok ? "var(--mg-ok)" : "var(--mg-bad)", border:`1px solid ${resultado.ok ? "var(--mg-ok-line)" : "var(--mg-bad-line)"}` }}>{resultado.texto}</div>}
             <div style={{ display:"flex", gap:10, marginTop:18 }}>
-              <button onClick={cerrar} disabled={enviando} style={{ flex:1, padding:"10px", border:"1px solid #E2E8F0", borderRadius:8, background:"#F8FAFC", color:"#64748B", cursor:"pointer", fontSize:13 }}>{resultado?.ok ? "Cerrar" : "Cancelar"}</button>
+              <button onClick={cerrar} disabled={enviando} style={{ flex:1, padding:"10px", border:"1px solid var(--mg-line)", borderRadius:8, background:"var(--mg-surface-2)", color:"var(--mg-text-3)", cursor:"pointer", fontSize:13 }}>{resultado?.ok ? "Cerrar" : "Cancelar"}</button>
               <button onClick={mandar} disabled={enviando}
-                style={{ flex:1, padding:"10px", border:"none", borderRadius:8, background: enviando ? "#94A3B8" : "#0F766E", color:"#fff", cursor: enviando ? "not-allowed" : "pointer", fontSize:13, fontWeight:600 }}>{enviando ? "Enviando..." : "Enviar"}</button>
+                style={{ flex:1, padding:"10px", border:"none", borderRadius:8, background: enviando ? "var(--mg-text-4)" : "var(--mg-ok)", color:"var(--mg-on-ink)", cursor: enviando ? "not-allowed" : "pointer", fontSize:13, fontWeight:600 }}>{enviando ? "Enviando..." : "Enviar"}</button>
             </div>
           </div>
         </div>
@@ -52,7 +52,7 @@ export function EnviarPorMail({ enviar, deshabilitado, motivo, estiloBoton }) {
 }
 
 // Elegir una entrega de la pestaña Entregas (para crear su registro en otra pestaña)
-export function ModalElegirEntrega({ titulo, entregas, color = "#1A2B4A", onClose, onElegir }) {
+export function ModalElegirEntrega({ titulo, entregas, color = "var(--mg-text)", onClose, onElegir }) {
   const [id, setId] = useState("");
   const [guardando, setGuardando] = useState(false);
   const opciones = [...entregas].sort((a, b) => (a.fecha || "9999").localeCompare(b.fecha || "9999"));
@@ -67,22 +67,22 @@ export function ModalElegirEntrega({ titulo, entregas, color = "#1A2B4A", onClos
   return (
     <div onClick={e => e.target === e.currentTarget && onClose()} className="modal-fondo" style={{ position:"fixed", inset:0, background:"rgba(15,23,42,0.65)", zIndex:500, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
       <CerrarConAtras onClose={() => onClose()} />
-      <div className="modal-caja" style={{ background:"#fff", borderRadius:14, width:"100%", maxWidth:440, padding:24, boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
-        <h3 style={{ fontFamily:"'Sora', sans-serif", fontSize:16, fontWeight:700, color:"#1A2B4A", margin:"0 0 6px" }}>{titulo}</h3>
-        <p style={{ fontSize:12, color:"#64748B", margin:"0 0 16px" }}>Todas las pestañas usan las obras de Entregas. Las obras y entregas nuevas se crean en la pestaña Entregas.</p>
+      <div className="modal-caja" style={{ background:"var(--mg-surface)", borderRadius:14, width:"100%", maxWidth:440, padding:24, boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
+        <h3 style={{ fontFamily:"'Sora', sans-serif", fontSize:16, fontWeight:700, color:"var(--mg-text)", margin:"0 0 6px" }}>{titulo}</h3>
+        <p style={{ fontSize:12, color:"var(--mg-text-3)", margin:"0 0 16px" }}>Todas las pestañas usan las obras de Entregas. Las obras y entregas nuevas se crean en la pestaña Entregas.</p>
         {opciones.length === 0 ? (
-          <div style={{ fontSize:13, color:"#94A3B8", marginBottom:8 }}>Todas las entregas activas ya están en esta pestaña.</div>
+          <div style={{ fontSize:13, color:"var(--mg-text-4)", marginBottom:8 }}>Todas las entregas activas ya están en esta pestaña.</div>
         ) : (
           <select value={id} onChange={e => setId(e.target.value)} autoFocus
-            style={{ width:"100%", padding:"10px 13px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#1A2B4A", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none" }}>
+            style={{ width:"100%", padding:"10px 13px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text)", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none" }}>
             <option value="">— Elegí la entrega —</option>
             {opciones.map(e => <option key={e.id} value={e.id}>{e.nombre}{e.fecha ? ` — ${formatDate(e.fecha)}` : ""}</option>)}
           </select>
         )}
         <div style={{ display:"flex", gap:10, marginTop:20 }}>
-          <button onClick={onClose} style={{ flex:1, padding:"10px", border:"1px solid #E2E8F0", borderRadius:8, background:"#F8FAFC", color:"#64748B", cursor:"pointer", fontSize:13 }}>Cancelar</button>
+          <button onClick={onClose} style={{ flex:1, padding:"10px", border:"1px solid var(--mg-line)", borderRadius:8, background:"var(--mg-surface-2)", color:"var(--mg-text-3)", cursor:"pointer", fontSize:13 }}>Cancelar</button>
           <button onClick={elegir} disabled={!id || guardando}
-            style={{ flex:1, padding:"10px", border:"none", borderRadius:8, background: !id || guardando ? "#94A3B8" : color, color:"#fff", cursor: !id || guardando ? "not-allowed" : "pointer", fontSize:13, fontWeight:600 }}>{guardando ? "Agregando..." : "Agregar"}</button>
+            style={{ flex:1, padding:"10px", border:"none", borderRadius:8, background: !id || guardando ? "var(--mg-text-4)" : color, color:"var(--mg-on-ink)", cursor: !id || guardando ? "not-allowed" : "pointer", fontSize:13, fontWeight:600 }}>{guardando ? "Agregando..." : "Agregar"}</button>
         </div>
       </div>
     </div>
@@ -105,20 +105,20 @@ export function ModalSimple({ title, onClose, onSave, fields }) {
     onSave(form);
   }
 
-  const inputStyle = { width:"100%", padding:"10px 13px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#1A2B4A", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none", boxSizing:"border-box" };
+  const inputStyle = { width:"100%", padding:"10px 13px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text)", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none", boxSizing:"border-box" };
 
   return (
     <div onClick={e => e.target === e.currentTarget && onClose()} className="modal-fondo" style={{ position:"fixed", inset:0, background:"rgba(15,23,42,0.6)", backdropFilter:"blur(4px)", zIndex:500, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
       <CerrarConAtras onClose={() => onClose()} />
-      <div className="modal-caja" style={{ background:"#ffffff", borderRadius:14, width:"100%", maxWidth:460, maxHeight:"90vh", overflowY:"auto", boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
-        <div style={{ padding:"20px 24px", borderBottom:"1px solid #F1F5F9", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-          <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:17, fontWeight:700, color:"#1A2B4A", margin:0 }}>{title}</h2>
-          <button onClick={onClose} style={{ background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, width:34, height:34, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", color:"#64748B", fontSize:16 }}><Icono n="cerrar" /></button>
+      <div className="modal-caja" style={{ background:"var(--mg-surface)", borderRadius:14, width:"100%", maxWidth:460, maxHeight:"90vh", overflowY:"auto", boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
+        <div style={{ padding:"20px 24px", borderBottom:"1px solid var(--mg-surface-3)", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+          <h2 style={{ fontFamily:"'Sora', sans-serif", fontSize:17, fontWeight:700, color:"var(--mg-text)", margin:0 }}>{title}</h2>
+          <button onClick={onClose} style={{ background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, width:34, height:34, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", color:"var(--mg-text-3)", fontSize:16 }}><Icono n="cerrar" /></button>
         </div>
         <div style={{ padding:"20px 24px" }}>
           {fields.map(fi => (
             <div key={fi.key} style={{ marginBottom:14 }}>
-              <label style={{ display:"block", fontSize:12, fontWeight:600, color:"#475569", marginBottom:5 }}>{fi.label}</label>
+              <label style={{ display:"block", fontSize:12, fontWeight:600, color:"var(--mg-text-2)", marginBottom:5 }}>{fi.label}</label>
               {fi.type === "select" ? (
                 <select value={form[fi.key]} onChange={e => setForm(f => ({...f, [fi.key]: e.target.value}))} style={inputStyle}>
                   {fi.options.map(op => <option key={op.v} value={op.v}>{op.l}</option>)}
@@ -132,8 +132,8 @@ export function ModalSimple({ title, onClose, onSave, fields }) {
             </div>
           ))}
           <div style={{ display:"flex", justifyContent:"flex-end", gap:8, marginTop:18 }}>
-            <button onClick={onClose} style={{ padding:"8px 18px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#64748B", fontSize:13, fontWeight:500, cursor:"pointer", fontFamily:"'Inter', sans-serif" }}>Cancelar</button>
-            <button onClick={handleSave} style={{ padding:"8px 18px", background:"#1A2B4A", border:"none", borderRadius:8, color:"#ffffff", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:"'Inter', sans-serif" }}>Guardar</button>
+            <button onClick={onClose} style={{ padding:"8px 18px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text-3)", fontSize:13, fontWeight:500, cursor:"pointer", fontFamily:"'Inter', sans-serif" }}>Cancelar</button>
+            <button onClick={handleSave} style={{ padding:"8px 18px", background:"var(--mg-text)", border:"none", borderRadius:8, color:"var(--mg-on-ink)", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:"'Inter', sans-serif" }}>Guardar</button>
           </div>
         </div>
       </div>
@@ -169,11 +169,11 @@ export function MenuMas({ opciones, titulo = "Más acciones", estiloBoton }) {
     <>
       <button ref={boton} onClick={alternar} title={titulo} aria-label={titulo} aria-expanded={abierto} style={estiloBoton}><Icono n="puntos" /></button>
       {abierto && createPortal(
-        <div ref={menu} role="menu" style={{ position:"fixed", top:pos.top, right:pos.right, zIndex:180, minWidth:180, background:"#fff", border:"1px solid #E2E8F0", borderRadius:10, boxShadow:"0 10px 30px rgba(15,23,42,0.15)", padding:4 }}>
+        <div ref={menu} role="menu" style={{ position:"fixed", top:pos.top, right:pos.right, zIndex:180, minWidth:180, background:"var(--mg-surface)", border:"1px solid var(--mg-line)", borderRadius:10, boxShadow:"0 10px 30px rgba(15,23,42,0.15)", padding:4 }}>
           {opciones.filter(Boolean).map(o => (
             <button key={o.texto} role="menuitem" onClick={() => { setPos(null); o.onClick(); }}
-              style={{ display:"flex", alignItems:"center", gap:8, width:"100%", padding:"9px 10px", border:"none", background:"transparent", borderRadius:7, color: o.peligro ? "#DC2626" : "#1A2B4A", fontSize:13, cursor:"pointer", textAlign:"left", fontFamily:"'Inter', sans-serif" }}
-              onMouseEnter={e => { e.currentTarget.style.background = o.peligro ? "#FEF2F2" : "#F1F5F9"; }} onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}>
+              style={{ display:"flex", alignItems:"center", gap:8, width:"100%", padding:"9px 10px", border:"none", background:"transparent", borderRadius:7, color: o.peligro ? "var(--mg-bad)" : "var(--mg-text)", fontSize:13, cursor:"pointer", textAlign:"left", fontFamily:"'Inter', sans-serif" }}
+              onMouseEnter={e => { e.currentTarget.style.background = o.peligro ? "var(--mg-bad-soft)" : "var(--mg-surface-3)"; }} onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}>
               {o.icono && <Icono n={o.icono} />}{o.texto}
             </button>
           ))}
@@ -189,7 +189,7 @@ export function FiltroMes({ valor, onCambio, etiqueta = "Fechas" }) {
   const [eligiendo, setEligiendo] = useState(false);
   const esteMes = mesDe(0), proximo = mesDe(1);
   const opcion = !valor ? "" : valor === esteMes ? "este" : valor === proximo ? "proximo" : "otro";
-  const estilo = { padding:"9px 12px", background:"#ffffff", border:`1px solid ${valor ? "#93C5FD" : "#E2E8F0"}`, borderRadius:8, color:"#1A2B4A", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none", cursor:"pointer" };
+  const estilo = { padding:"9px 12px", background:"var(--mg-surface)", border:`1px solid ${valor ? "var(--mg-accent-line)" : "var(--mg-line)"}`, borderRadius:8, color:"var(--mg-text)", fontFamily:"'Inter', sans-serif", fontSize:13, outline:"none", cursor:"pointer" };
   return (
     <div style={{ display:"flex", gap:6, alignItems:"center" }}>
       <select aria-label={`Filtrar ${etiqueta.toLowerCase()} por mes`} value={eligiendo ? "otro" : opcion} style={estilo}
@@ -218,7 +218,7 @@ export function BotonFicha({ entrega, estilo, texto = "Ficha de la obra" }) {
   const link = linkFicha({ id: entrega.proyecto_id, nombre: entrega.nombre });
   return (
     <a href={link} title="Ver todo lo de esta obra en una página" onClick={e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); navegar(link); }}
-      style={{ display:"inline-flex", alignItems:"center", gap:6, padding:"7px 12px", background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:8, color:"#1A2B4A", fontSize:12, fontWeight:600, textDecoration:"none", whiteSpace:"nowrap", ...estilo }}>
+      style={{ display:"inline-flex", alignItems:"center", gap:6, padding:"7px 12px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text)", fontSize:12, fontWeight:600, textDecoration:"none", whiteSpace:"nowrap", ...estilo }}>
       <Icono n="documento" /> {texto}
     </a>
   );
@@ -239,7 +239,7 @@ export function UltimoAviso({ tipo }) {
   const f = ultimo && new Date(ultimo.enviado_en);
   const texto = !ultimo ? "Todavía no hay avisos registrados"
     : `Último aviso: ${f.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" })} ${f.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}${ultimo.por ? ` (${ultimo.por})` : ""}`;
-  return <span title="Cuándo salió el último mail de este aviso" style={{ fontSize:11, color:"#94A3B8", whiteSpace:"nowrap" }}><Icono n="reloj" /> {texto}</span>;
+  return <span title="Cuándo salió el último mail de este aviso" style={{ fontSize:11, color:"var(--mg-text-4)", whiteSpace:"nowrap" }}><Icono n="reloj" /> {texto}</span>;
 }
 
 // Archivos del remito de una entrega (fotos en miniatura, el resto como link)
@@ -248,8 +248,8 @@ export function ListaRemito({ archivos = [] }) {
   return (
     <div style={{ display:"flex", flexWrap:"wrap", gap:8, alignItems:"center" }}>
       {archivos.map(f => (f.type || "").startsWith("image/")
-        ? <a key={f.path} href={f.url} target="_blank" rel="noreferrer" title={f.name}><img src={f.url} alt={f.name} loading="lazy" style={{ width:64, height:64, objectFit:"cover", borderRadius:6, border:"1px solid #E2E8F0", display:"block" }} /></a>
-        : <a key={f.path} href={f.url} target="_blank" rel="noreferrer" style={{ display:"inline-flex", alignItems:"center", gap:6, fontSize:12, color:"#2563EB", textDecoration:"none", padding:"6px 10px", border:"1px solid #E2E8F0", borderRadius:6 }}><Icono n="documento" /> {f.name}</a>)}
+        ? <a key={f.path} href={f.url} target="_blank" rel="noreferrer" title={f.name}><img src={f.url} alt={f.name} loading="lazy" style={{ width:64, height:64, objectFit:"cover", borderRadius:6, border:"1px solid var(--mg-line)", display:"block" }} /></a>
+        : <a key={f.path} href={f.url} target="_blank" rel="noreferrer" style={{ display:"inline-flex", alignItems:"center", gap:6, fontSize:12, color:"var(--mg-accent)", textDecoration:"none", padding:"6px 10px", border:"1px solid var(--mg-line)", borderRadius:6 }}><Icono n="documento" /> {f.name}</a>)}
     </div>
   );
 }
@@ -271,31 +271,31 @@ export function ModalEntregar({ entrega, onClose, onConfirmar }) {
   return (
     <div onClick={e => e.target === e.currentTarget && !trabajando && onClose()} className="modal-fondo" style={{ position:"fixed", inset:0, background:"rgba(15,23,42,0.6)", zIndex:600, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
       <CerrarConAtras onClose={() => { if (trabajando) return false; onClose(); }} />
-      <div className="modal-caja" role="dialog" aria-label="Marcar como entregada" style={{ background:"#fff", borderRadius:14, width:"100%", maxWidth:440, padding:24, boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
-        <h3 style={{ fontFamily:"'Sora', sans-serif", fontSize:16, fontWeight:700, color:"#1A2B4A", margin:"0 0 6px" }}>Marcar como entregada</h3>
-        <p style={{ fontSize:13, color:"#475569", margin:"0 0 16px", lineHeight:1.5 }}><b>{entrega.nombre}</b>{entrega.fecha ? ` · entrega del ${formatDate(entrega.fecha)}` : ""}</p>
-        <div style={{ fontSize:12, fontWeight:600, color:"#475569", marginBottom:6 }}>Remito firmado o foto de la entrega (opcional)</div>
+      <div className="modal-caja" role="dialog" aria-label="Marcar como entregada" style={{ background:"var(--mg-surface)", borderRadius:14, width:"100%", maxWidth:440, padding:24, boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
+        <h3 style={{ fontFamily:"'Sora', sans-serif", fontSize:16, fontWeight:700, color:"var(--mg-text)", margin:"0 0 6px" }}>Marcar como entregada</h3>
+        <p style={{ fontSize:13, color:"var(--mg-text-2)", margin:"0 0 16px", lineHeight:1.5 }}><b>{entrega.nombre}</b>{entrega.fecha ? ` · entrega del ${formatDate(entrega.fecha)}` : ""}</p>
+        <div style={{ fontSize:12, fontWeight:600, color:"var(--mg-text-2)", marginBottom:6 }}>Remito firmado o foto de la entrega (opcional)</div>
         <input ref={input} type="file" accept="image/*,.pdf" multiple style={{ display:"none" }}
           onChange={e => { setArchivos(a => [...a, ...Array.from(e.target.files || [])]); e.target.value = ""; }} />
         <button type="button" onClick={() => input.current?.click()} disabled={trabajando}
-          style={{ width:"100%", padding:"12px", border:"1.5px dashed #CBD5E1", borderRadius:10, background:"#F8FAFC", color:"#475569", fontSize:13, fontWeight:600, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
+          style={{ width:"100%", padding:"12px", border:"1.5px dashed var(--mg-line-strong)", borderRadius:10, background:"var(--mg-surface-2)", color:"var(--mg-text-2)", fontSize:13, fontWeight:600, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
           <Icono n="camara" /> Sacar foto o elegir archivo
         </button>
         {archivos.length > 0 && (
           <div style={{ marginTop:10, display:"flex", flexDirection:"column", gap:6 }}>
             {archivos.map((f, i) => (
-              <div key={i} style={{ display:"flex", alignItems:"center", gap:8, fontSize:12, color:"#475569", padding:"6px 10px", background:"#F8FAFC", borderRadius:6 }}>
+              <div key={i} style={{ display:"flex", alignItems:"center", gap:8, fontSize:12, color:"var(--mg-text-2)", padding:"6px 10px", background:"var(--mg-surface-2)", borderRadius:6 }}>
                 <Icono n={(f.type || "").startsWith("image/") ? "imagen" : "documento"} />
                 <span style={{ flex:1, minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{f.name}</span>
-                <button type="button" onClick={() => setArchivos(a => a.filter((_, j) => j !== i))} disabled={trabajando} aria-label="Quitar" style={{ background:"none", border:"none", color:"#94A3B8", cursor:"pointer", display:"flex" }}><Icono n="cerrar" /></button>
+                <button type="button" onClick={() => setArchivos(a => a.filter((_, j) => j !== i))} disabled={trabajando} aria-label="Quitar" style={{ background:"none", border:"none", color:"var(--mg-text-4)", cursor:"pointer", display:"flex" }}><Icono n="cerrar" /></button>
               </div>
             ))}
           </div>
         )}
         <div style={{ display:"flex", gap:10, marginTop:20 }}>
-          <button onClick={onClose} disabled={trabajando} style={{ flex:1, padding:"11px", border:"1px solid #E2E8F0", borderRadius:8, background:"#F8FAFC", color:"#64748B", cursor:"pointer", fontSize:13 }}>Cancelar</button>
+          <button onClick={onClose} disabled={trabajando} style={{ flex:1, padding:"11px", border:"1px solid var(--mg-line)", borderRadius:8, background:"var(--mg-surface-2)", color:"var(--mg-text-3)", cursor:"pointer", fontSize:13 }}>Cancelar</button>
           <button onClick={confirmar} disabled={trabajando} autoFocus
-            style={{ flex:1, padding:"11px", border:"none", borderRadius:8, background: trabajando ? "#94A3B8" : "#059669", color:"#fff", cursor: trabajando ? "not-allowed" : "pointer", fontSize:13, fontWeight:600 }}>
+            style={{ flex:1, padding:"11px", border:"none", borderRadius:8, background: trabajando ? "var(--mg-text-4)" : "var(--mg-ok)", color:"var(--mg-on-ink)", cursor: trabajando ? "not-allowed" : "pointer", fontSize:13, fontWeight:600 }}>
             {trabajando ? (archivos.length ? "Subiendo..." : "Guardando...") : "Entregada"}
           </button>
         </div>
@@ -308,11 +308,11 @@ export function ModalEntregar({ entrega, onClose, onConfirmar }) {
 export function SelectorVista({ vista, onCambio }) {
   const op = (v, icono, texto) => (
     <button key={v} onClick={() => onCambio(v)} aria-pressed={vista === v} title={`Ver como ${texto.toLowerCase()}`}
-      style={{ display:"inline-flex", alignItems:"center", gap:6, padding:"6px 12px", borderRadius:7, border:"none", background: vista === v ? "#1A2B4A" : "transparent", color: vista === v ? "#fff" : "#64748B", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:"'Inter', sans-serif" }}>
+      style={{ display:"inline-flex", alignItems:"center", gap:6, padding:"6px 12px", borderRadius:7, border:"none", background: vista === v ? "var(--mg-text)" : "transparent", color: vista === v ? "var(--mg-on-ink)" : "var(--mg-text-3)", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:"'Inter', sans-serif" }}>
       <Icono n={icono} /> {texto}
     </button>
   );
-  return <div style={{ display:"inline-flex", gap:2, background:"#fff", border:"1px solid #E8ECF0", borderRadius:10, padding:3 }}>{op("tarjetas", "carpeta", "Tarjetas")}{op("tabla", "lista", "Tabla")}</div>;
+  return <div style={{ display:"inline-flex", gap:2, background:"var(--mg-surface)", border:"1px solid var(--mg-line)", borderRadius:10, padding:3 }}>{op("tarjetas", "carpeta", "Tarjetas")}{op("tabla", "lista", "Tabla")}</div>;
 }
 
 // Tabla que se ordena tocando el título de cada columna.
@@ -329,10 +329,10 @@ export function TablaOrdenable({ columnas, filas, onFila, ordenInicial }) {
     const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "es");
     return orden.asc ? c : -c;
   });
-  const th = { padding:"10px 12px", fontSize:11, fontWeight:700, color:"#64748B", textTransform:"uppercase", letterSpacing:0.4, textAlign:"left", whiteSpace:"nowrap", borderBottom:"1px solid #E2E8F0", background:"#F8FAFC", cursor:"pointer", userSelect:"none" };
+  const th = { padding:"10px 12px", fontSize:11, fontWeight:700, color:"var(--mg-text-3)", textTransform:"uppercase", letterSpacing:0.4, textAlign:"left", whiteSpace:"nowrap", borderBottom:"1px solid var(--mg-line)", background:"var(--mg-surface-2)", cursor:"pointer", userSelect:"none" };
   return (
-    <div style={{ overflowX:"auto", background:"#fff", border:"1px solid #E8ECF0", borderRadius:12 }}>
-      <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13, color:"#1A2B4A" }}>
+    <div style={{ overflowX:"auto", background:"var(--mg-surface)", border:"1px solid var(--mg-line)", borderRadius:12 }}>
+      <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13, color:"var(--mg-text)" }}>
         <thead>
           <tr>
             {columnas.map(c => (
@@ -345,8 +345,8 @@ export function TablaOrdenable({ columnas, filas, onFila, ordenInicial }) {
         </thead>
         <tbody>
           {ordenadas.map((f, i) => (
-            <tr key={f.id || i} onClick={() => onFila?.(f)} style={{ cursor: onFila ? "pointer" : "default", borderBottom:"1px solid #F1F5F9" }}
-              onMouseEnter={e => { e.currentTarget.style.background = "#F8FAFC"; }} onMouseLeave={e => { e.currentTarget.style.background = ""; }}>
+            <tr key={f.id || i} onClick={() => onFila?.(f)} style={{ cursor: onFila ? "pointer" : "default", borderBottom:"1px solid var(--mg-surface-3)" }}
+              onMouseEnter={e => { e.currentTarget.style.background = "var(--mg-surface-2)"; }} onMouseLeave={e => { e.currentTarget.style.background = ""; }}>
               {columnas.map(c => <td key={c.clave} style={{ padding:"10px 12px", textAlign: c.alinear || "left", verticalAlign:"top" }}>{c.celda ? c.celda(f) : c.valor(f)}</td>)}
             </tr>
           ))}
