@@ -18,6 +18,9 @@ const PRIORIDADES = {
   mejora: { label: "Mejora (cuando se pueda)", corto: "Mejora", bg: "var(--mg-violeta-soft)", color: "var(--mg-violeta)", borde: "var(--mg-violeta-line)" },
 };
 const ORDEN_PRIORIDAD = { urgente: 0, normal: 1, mejora: 2 };
+// Lista de ítems para tildar (ej. la herramienta de cada valija): [{ id, nombre, ok }]
+const listaDe = t => Array.isArray(t?.checklist) ? t.checklist : [];
+const mismosNombres = (a, b) => JSON.stringify(a.map(i => [i.id, i.nombre])) === JSON.stringify(b.map(i => [i.id, i.nombre]));
 
 const FILTROS = [
   { key: "hacer", label: "Para hacer" },
@@ -80,6 +83,8 @@ export function MantenimientoModule({ sesion }) {
     const fecha = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const nueva = { id: uid(), tarea: t.tarea, detalle: t.detalle, responsable: t.responsable, supervisor: t.supervisor, prioridad: t.prioridad || "normal", sector: t.sector,
       repetir_cada_dias: t.repetir_cada_dias, anterior_id: t.id, fecha_solicitud: fecha, solicitado_por: "Repetición automática", realizada: false, supervisada: false };
+    // La lista de ítems pasa a la próxima, sin tildar
+    if (listaDe(t).length) nueva.checklist = listaDe(t).map(i => ({ id: i.id, nombre: i.nombre, ok: false }));
     await insertMantenimiento(nueva);
     return nueva;
   }
@@ -116,8 +121,17 @@ export function MantenimientoModule({ sesion }) {
     catch (e) { avisar(`No se pudo eliminar: ${e.message}`, { tipo: "error" }); }
   }
 
+  // Tildar / destildar un ítem de la lista (se ve al instante y se guarda atrás)
+  async function tildarItem(t, itemId) {
+    const lista = listaDe(t).map(i => i.id === itemId ? { ...i, ok: !i.ok } : i);
+    setTareas(ts => ts.map(x => x.id === t.id ? { ...x, checklist: lista } : x));
+    try { await updateMantenimiento(t.id, { checklist: lista }); }
+    catch (e) { avisar(`No se pudo guardar: ${e.message}`, { tipo: "error" }); cargar(); }
+  }
+
   async function guardarTarea(form) {
     const orig = modal.tarea;
+    const lista = form.checklist.map(i => ({ id: i.id, nombre: i.nombre.trim(), ok: !!i.ok })).filter(i => i.nombre);
     const datos = {
       tarea: form.tarea.trim(), detalle: form.detalle.trim() || null, responsable: form.responsable.trim() || null, supervisor: form.supervisor.trim() || null,
       prioridad: form.prioridad || "normal", sector: form.sector.trim() || null,
@@ -131,9 +145,17 @@ export function MantenimientoModule({ sesion }) {
         if (orig.supervisada) datos.supervisada_en = form.supervisada_en || orig.supervisada_en;
         // Solo se guarda lo que se cambió en el formulario, para no pisar lo que otro haya guardado mientras tanto
         const cambio = Object.fromEntries(Object.entries(datos).filter(([k, v]) => (v ?? null) !== (orig[k] ?? null)));
+        const cambioLista = !mismosNombres(lista, listaDe(orig));
+        if (cambioLista) cambio.checklist = lista;
         if (Object.keys(cambio).length) await updateMantenimiento(orig.id, cambio);
+        // Si ya está programada la próxima repetición, también se le actualiza la lista (lo tildado se mantiene)
+        const proxima = cambioLista && (tareas || []).find(x => x.anterior_id === orig.id && !x.realizada);
+        if (proxima) {
+          const okDe = new Map(listaDe(proxima).map(i => [i.id, i.ok]));
+          await updateMantenimiento(proxima.id, { checklist: lista.map(i => ({ ...i, ok: !!okDe.get(i.id) })) });
+        }
       } else {
-        await insertMantenimiento({ id: uid(), ...datos, solicitado_por: sesion.nombre, realizada: false, supervisada: false });
+        await insertMantenimiento({ id: uid(), ...datos, ...(lista.length ? { checklist: lista } : {}), solicitado_por: sesion.nombre, realizada: false, supervisada: false });
       }
       await cargar();
       setModal(null);
@@ -150,7 +172,7 @@ export function MantenimientoModule({ sesion }) {
   const q = sinAcentos(busqueda.trim());
   const visibles = tareas
     .filter(t => filtro === "todas" || (filtro === "atrasadas" ? tareaAtrasada(t) : estadoTarea(t) === filtro))
-    .filter(t => !q || [t.tarea, t.detalle, t.responsable, t.supervisor, t.supervisada_por, t.solicitado_por, t.sector].some(x => sinAcentos(x).includes(q)))
+    .filter(t => !q || [t.tarea, t.detalle, t.responsable, t.supervisor, t.supervisada_por, t.solicitado_por, t.sector, ...listaDe(t).map(i => i.nombre)].some(x => sinAcentos(x).includes(q)))
     .sort((a, b) => {
       // Lo que falta hacer: primero lo urgente, y de lo más viejo a lo más nuevo; lo programado, por fecha; lo hecho, lo último arriba
       const grupo = t => ({ hacer: 0, programada: 1 }[estadoTarea(t)] ?? 2);
@@ -225,7 +247,7 @@ export function MantenimientoModule({ sesion }) {
       ) : (
         <div className="grid-tarjetas" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(320px, 1fr))", gap:14, alignItems:"start" }}>
           {visibles.map(t => <TarjetaTarea key={t.id} t={t} ocupado={ocupadas.has(t.id)}
-            onTildar={() => tildar(t)} onEditar={() => setModal({ tarea: t })} onSupervisar={() => setSupervisar(t)} onEliminar={() => eliminar(t)} />)}
+            onTildar={() => tildar(t)} onTildarItem={id => tildarItem(t, id)} onEditar={() => setModal({ tarea: t })} onSupervisar={() => setSupervisar(t)} onEliminar={() => eliminar(t)} />)}
         </div>
       )}
 
@@ -243,7 +265,9 @@ export function MantenimientoModule({ sesion }) {
 }
 
 // ─── TARJETA ──────────────────────────────────────────────────────────────────
-function TarjetaTarea({ t, ocupado, onTildar, onEditar, onSupervisar, onEliminar }) {
+function TarjetaTarea({ t, ocupado, onTildar, onTildarItem, onEditar, onSupervisar, onEliminar }) {
+  const lista = listaDe(t);
+  const estan = lista.filter(i => i.ok).length;
   const atrasada = tareaAtrasada(t);
   const dias = diasDesdeSolicitud(t);
   const est = estadoTarea(t);
@@ -275,6 +299,21 @@ function TarjetaTarea({ t, ocupado, onTildar, onEditar, onSupervisar, onEliminar
             <span><Icono n="casco" /> Realiza: <b style={{ color: t.responsable ? "var(--mg-text)" : "var(--mg-text-4)", fontWeight: t.responsable ? 600 : 400 }}>{t.responsable || "sin asignar"}</b></span>
             <span><Icono n="supervisar" /> Supervisa: <b style={{ color: t.supervisor ? "var(--mg-text)" : "var(--mg-text-4)", fontWeight: t.supervisor ? 600 : 400 }}>{t.supervisor || "sin asignar"}</b></span>
           </div>
+          {lista.length > 0 && (
+            <div style={{ marginTop:10, border:"1px solid var(--mg-line)", borderRadius:8, background:"var(--mg-surface-2)", padding:"8px 10px" }}>
+              <div style={{ display:"flex", justifyContent:"space-between", gap:8, fontSize:12, fontWeight:600, color:"var(--mg-text-2)", marginBottom:4 }}>
+                <span><Icono n="lista" /> Tildá lo que está</span>
+                <span style={{ color: estan === lista.length ? "var(--mg-ok)" : "var(--mg-text-3)" }}>{estan} de {lista.length} están</span>
+              </div>
+              {lista.map(i => (
+                <label key={i.id} style={{ display:"flex", alignItems:"center", gap:8, padding:"5px 0", fontSize:13, color:"var(--mg-text)", cursor:"pointer", borderTop:"1px solid var(--mg-line)" }}>
+                  <input type="checkbox" checked={!!i.ok} onChange={() => onTildarItem(i.id)} style={{ width:18, height:18, flexShrink:0, accentColor:"var(--mg-ok)", cursor:"pointer" }} />
+                  <span style={{ flex:1, wordBreak:"break-word" }}>{i.nombre}</span>
+                  {!i.ok && t.realizada && <span style={{ fontSize:11, fontWeight:700, color:"var(--mg-bad)" }}>Falta</span>}
+                </label>
+              ))}
+            </div>
+          )}
           {t.realizada && (
             <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginTop:10 }}>
               <span style={{ padding:"3px 9px", borderRadius:6, background:"var(--mg-ok-soft)", color:"var(--mg-ok)", border:"1px solid var(--mg-ok-line)", fontSize:12, fontWeight:600 }}><Icono n="checkCirculo" /> Hecha el {formatDate(t.realizada_en)}</span>
@@ -325,13 +364,25 @@ function ModalTarea({ tarea, sugeridos, sectores = [], onClose, onSave }) {
     tarea: tarea?.tarea || "", detalle: tarea?.detalle || "", responsable: tarea?.responsable || "", supervisor: tarea?.supervisor || "",
     prioridad: tarea?.prioridad || "normal", sector: tarea?.sector || "",
     repetir: !!tarea?.repetir_cada_dias, repetir_cada_dias: tarea?.repetir_cada_dias || 30,
+    checklist: listaDe(tarea),
     fecha_solicitud: tarea?.fecha_solicitud || hoyLocal(), realizada_en: tarea?.realizada_en || "", supervisada_en: tarea?.supervisada_en || "",
   });
   const [guardando, setGuardando] = useState(false);
+  const [nuevoItem, setNuevoItem] = useState("");
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
+  function agregarItem() {
+    const nombre = nuevoItem.trim();
+    if (!nombre) return;
+    setForm(f => ({ ...f, checklist: [...f.checklist, { id: uid(), nombre, ok: false }] }));
+    setNuevoItem("");
+  }
+  const setItem = (id, nombre) => setForm(f => ({ ...f, checklist: f.checklist.map(i => i.id === id ? { ...i, nombre } : i) }));
+  const quitarItem = id => setForm(f => ({ ...f, checklist: f.checklist.filter(i => i.id !== id) }));
   async function guardar() {
     if (!form.tarea.trim()) { avisar("Escribí qué hay que hacer.", { tipo: "aviso" }); return; }
-    setGuardando(true); await onSave(form); setGuardando(false);
+    // Lo que quedó escrito sin tocar "Agregar" también entra
+    const datos = nuevoItem.trim() ? { ...form, checklist: [...form.checklist, { id: uid(), nombre: nuevoItem.trim(), ok: false }] } : form;
+    setGuardando(true); await onSave(datos); setGuardando(false);
   }
   return (
     <Ventana titulo={tarea ? "Editar tarea" : "Nueva tarea de mantenimiento"} onClose={onClose}>
@@ -376,6 +427,21 @@ function ModalTarea({ tarea, sugeridos, sectores = [], onClose, onSave }) {
           </div>
         )}
       </div>
+      <div style={{ marginTop:14, padding:"10px 12px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8 }}>
+        <div style={{ fontSize:13, color:"var(--mg-text)", fontWeight:600 }}><Icono n="lista" /> Lista para tildar (opcional)</div>
+        <div style={{ fontSize:12, color:"var(--mg-text-4)", margin:"2px 0 8px" }}>Ej: la herramienta que tiene que haber en la valija. Se tilda en la tarjeta lo que está{form.repetir ? "; la lista queda en cada repetición" : ""}.</div>
+        {form.checklist.map(i => (
+          <div key={i.id} style={{ display:"flex", gap:6, marginBottom:6 }}>
+            <input value={i.nombre} onChange={e => setItem(i.id, e.target.value)} style={{ ...inp, padding:"7px 10px" }} />
+            <button type="button" onClick={() => quitarItem(i.id)} aria-label={`Quitar ${i.nombre}`} title="Quitar" style={{ flexShrink:0, width:34, background:"var(--mg-surface)", border:"1px solid var(--mg-line)", borderRadius:7, color:"var(--mg-text-3)", cursor:"pointer" }}><Icono n="cerrar" /></button>
+          </div>
+        ))}
+        <div style={{ display:"flex", gap:6 }}>
+          <input value={nuevoItem} onChange={e => setNuevoItem(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); agregarItem(); } }}
+            placeholder={form.checklist.length ? "Otro ítem..." : 'Ej: "Martillo"'} style={{ ...inp, padding:"7px 10px", background:"var(--mg-surface)" }} />
+          <button type="button" onClick={agregarItem} style={{ flexShrink:0, padding:"0 12px", background:COLOR, border:"none", borderRadius:7, color:"var(--mg-on-ink)", fontSize:12, fontWeight:600, cursor:"pointer" }}><Icono n="mas" /> Agregar</button>
+        </div>
+      </div>
       {!tarea && <p style={{ fontSize:12, color:"var(--mg-text-4)", margin:"12px 0 0", lineHeight:1.5 }}>Si pasan más de {DIAS_ALERTA_MANTENIMIENTO} días desde la solicitud sin hacerse, la tarea se marca en rojo.</p>}
       <Botones onClose={onClose} onSave={guardar} guardando={guardando} texto={tarea ? "Guardar" : "Cargar tarea"} />
     </Ventana>
@@ -393,6 +459,11 @@ function ModalSupervisar({ tarea, sugeridos, sesion, onClose, onSave }) {
   return (
     <Ventana titulo="Marcar como supervisada" onClose={onClose} ancho={420}>
       <p style={{ fontSize:13, color:"var(--mg-text-2)", margin:"0 0 14px", lineHeight:1.5 }}>Confirmá que <b>"{tarea.tarea}"</b> está hecha y bien hecha.</p>
+      {listaDe(tarea).some(i => !i.ok) && (
+        <div style={{ marginBottom:14, padding:"9px 12px", borderRadius:8, background:"var(--mg-bad-soft)", border:"1px solid var(--mg-bad-line)", color:"var(--mg-bad)", fontSize:13 }}>
+          <b>Faltan:</b> {listaDe(tarea).filter(i => !i.ok).map(i => i.nombre).join(", ")}
+        </div>
+      )}
       <datalist id="mant-nombres-sup">{sugeridos.map(n => <option key={n} value={n} />)}</datalist>
       <div className="grid-form" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
         <div><label style={lbl}>Quién supervisó</label><input value={nombre} onChange={e => setNombre(e.target.value)} list="mant-nombres-sup" style={inp} /></div>
