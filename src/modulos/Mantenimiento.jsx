@@ -20,7 +20,10 @@ const PRIORIDADES = {
 const ORDEN_PRIORIDAD = { urgente: 0, normal: 1, mejora: 2 };
 // Lista de ítems para tildar (ej. la herramienta de cada valija): [{ id, nombre, ok }]
 const listaDe = t => Array.isArray(t?.checklist) ? t.checklist : [];
-const mismosNombres = (a, b) => JSON.stringify(a.map(i => [i.id, i.nombre])) === JSON.stringify(b.map(i => [i.id, i.nombre]));
+const mismosNombres = (a, b) => JSON.stringify(a.map(i => [i.id, i.nombre, i.cant || null])) === JSON.stringify(b.map(i => [i.id, i.nombre, i.cant || null]));
+// Cantidad opcional de cada ítem (ej. 3 destornilladores): número entero mayor a 0, o nada
+const cantDe = v => { const n = parseInt(v, 10); return n > 0 ? n : null; };
+const textoItem = i => i.cant ? `${i.nombre} (${i.cant})` : i.nombre;
 
 const FILTROS = [
   { key: "hacer", label: "Para hacer" },
@@ -84,7 +87,7 @@ export function MantenimientoModule({ sesion }) {
     const nueva = { id: uid(), tarea: t.tarea, detalle: t.detalle, responsable: t.responsable, supervisor: t.supervisor, prioridad: t.prioridad || "normal", sector: t.sector,
       repetir_cada_dias: t.repetir_cada_dias, anterior_id: t.id, fecha_solicitud: fecha, solicitado_por: "Repetición automática", realizada: false, supervisada: false };
     // La lista de ítems pasa a la próxima, sin tildar
-    if (listaDe(t).length) nueva.checklist = listaDe(t).map(i => ({ id: i.id, nombre: i.nombre, ok: false }));
+    if (listaDe(t).length) nueva.checklist = listaDe(t).map(i => ({ id: i.id, nombre: i.nombre, cant: i.cant || null, ok: false }));
     await insertMantenimiento(nueva);
     return nueva;
   }
@@ -131,7 +134,7 @@ export function MantenimientoModule({ sesion }) {
 
   async function guardarTarea(form) {
     const orig = modal.tarea;
-    const lista = form.checklist.map(i => ({ id: i.id, nombre: i.nombre.trim(), ok: !!i.ok })).filter(i => i.nombre);
+    const lista = form.checklist.map(i => ({ id: i.id, nombre: i.nombre.trim(), cant: cantDe(i.cant), ok: !!i.ok })).filter(i => i.nombre);
     const datos = {
       tarea: form.tarea.trim(), detalle: form.detalle.trim() || null, responsable: form.responsable.trim() || null, supervisor: form.supervisor.trim() || null,
       prioridad: form.prioridad || "normal", sector: form.sector.trim() || null,
@@ -308,6 +311,7 @@ function TarjetaTarea({ t, ocupado, onTildar, onTildarItem, onEditar, onSupervis
               {lista.map(i => (
                 <label key={i.id} style={{ display:"flex", alignItems:"center", gap:8, padding:"5px 0", fontSize:13, color:"var(--mg-text)", cursor:"pointer", borderTop:"1px solid var(--mg-line)" }}>
                   <input type="checkbox" checked={!!i.ok} onChange={() => onTildarItem(i.id)} style={{ width:18, height:18, flexShrink:0, accentColor:"var(--mg-ok)", cursor:"pointer" }} />
+                  {i.cant && <b style={{ flexShrink:0, minWidth:28, fontVariantNumeric:"tabular-nums", color:"var(--mg-text-2)" }}>{i.cant} ×</b>}
                   <span style={{ flex:1, wordBreak:"break-word" }}>{i.nombre}</span>
                   {!i.ok && t.realizada && <span style={{ fontSize:11, fontWeight:700, color:"var(--mg-bad)" }}>Falta</span>}
                 </label>
@@ -369,19 +373,20 @@ function ModalTarea({ tarea, sugeridos, sectores = [], onClose, onSave }) {
   });
   const [guardando, setGuardando] = useState(false);
   const [nuevoItem, setNuevoItem] = useState("");
+  const [nuevaCant, setNuevaCant] = useState("");
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
   function agregarItem() {
     const nombre = nuevoItem.trim();
     if (!nombre) return;
-    setForm(f => ({ ...f, checklist: [...f.checklist, { id: uid(), nombre, ok: false }] }));
-    setNuevoItem("");
+    setForm(f => ({ ...f, checklist: [...f.checklist, { id: uid(), nombre, cant: cantDe(nuevaCant), ok: false }] }));
+    setNuevoItem(""); setNuevaCant("");
   }
-  const setItem = (id, nombre) => setForm(f => ({ ...f, checklist: f.checklist.map(i => i.id === id ? { ...i, nombre } : i) }));
+  const setItem = (id, cambio) => setForm(f => ({ ...f, checklist: f.checklist.map(i => i.id === id ? { ...i, ...cambio } : i) }));
   const quitarItem = id => setForm(f => ({ ...f, checklist: f.checklist.filter(i => i.id !== id) }));
   async function guardar() {
     if (!form.tarea.trim()) { avisar("Escribí qué hay que hacer.", { tipo: "aviso" }); return; }
     // Lo que quedó escrito sin tocar "Agregar" también entra
-    const datos = nuevoItem.trim() ? { ...form, checklist: [...form.checklist, { id: uid(), nombre: nuevoItem.trim(), ok: false }] } : form;
+    const datos = nuevoItem.trim() ? { ...form, checklist: [...form.checklist, { id: uid(), nombre: nuevoItem.trim(), cant: cantDe(nuevaCant), ok: false }] } : form;
     setGuardando(true); await onSave(datos); setGuardando(false);
   }
   return (
@@ -429,16 +434,19 @@ function ModalTarea({ tarea, sugeridos, sectores = [], onClose, onSave }) {
       </div>
       <div style={{ marginTop:14, padding:"10px 12px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8 }}>
         <div style={{ fontSize:13, color:"var(--mg-text)", fontWeight:600 }}><Icono n="lista" /> Lista para tildar (opcional)</div>
-        <div style={{ fontSize:12, color:"var(--mg-text-4)", margin:"2px 0 8px" }}>Ej: la herramienta que tiene que haber en la valija. Se tilda en la tarjeta lo que está{form.repetir ? "; la lista queda en cada repetición" : ""}.</div>
+        <div style={{ fontSize:12, color:"var(--mg-text-4)", margin:"2px 0 8px" }}>Ej: la herramienta que tiene que haber en la valija, con la cantidad de cada una (opcional). Se tilda en la tarjeta lo que está{form.repetir ? "; la lista queda en cada repetición" : ""}.</div>
         {form.checklist.map(i => (
           <div key={i.id} style={{ display:"flex", gap:6, marginBottom:6 }}>
-            <input value={i.nombre} onChange={e => setItem(i.id, e.target.value)} style={{ ...inp, padding:"7px 10px" }} />
+            <input value={i.nombre} onChange={e => setItem(i.id, { nombre: e.target.value })} style={{ ...inp, padding:"7px 10px" }} />
+            <input type="number" min="1" inputMode="numeric" value={i.cant ?? ""} onChange={e => setItem(i.id, { cant: e.target.value })} placeholder="Cant." aria-label={`Cantidad de ${i.nombre}`} title="Cantidad" style={{ ...inp, padding:"7px 8px", width:70, flexShrink:0 }} />
             <button type="button" onClick={() => quitarItem(i.id)} aria-label={`Quitar ${i.nombre}`} title="Quitar" style={{ flexShrink:0, width:34, background:"var(--mg-surface)", border:"1px solid var(--mg-line)", borderRadius:7, color:"var(--mg-text-3)", cursor:"pointer" }}><Icono n="cerrar" /></button>
           </div>
         ))}
         <div style={{ display:"flex", gap:6 }}>
           <input value={nuevoItem} onChange={e => setNuevoItem(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); agregarItem(); } }}
             placeholder={form.checklist.length ? "Otro ítem..." : 'Ej: "Martillo"'} style={{ ...inp, padding:"7px 10px", background:"var(--mg-surface)" }} />
+          <input type="number" min="1" inputMode="numeric" value={nuevaCant} onChange={e => setNuevaCant(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); agregarItem(); } }}
+            placeholder="Cant." aria-label="Cantidad" title="Cantidad (opcional)" style={{ ...inp, padding:"7px 8px", width:70, flexShrink:0, background:"var(--mg-surface)" }} />
           <button type="button" onClick={agregarItem} style={{ flexShrink:0, padding:"0 12px", background:COLOR, border:"none", borderRadius:7, color:"var(--mg-on-ink)", fontSize:12, fontWeight:600, cursor:"pointer" }}><Icono n="mas" /> Agregar</button>
         </div>
       </div>
@@ -461,7 +469,7 @@ function ModalSupervisar({ tarea, sugeridos, sesion, onClose, onSave }) {
       <p style={{ fontSize:13, color:"var(--mg-text-2)", margin:"0 0 14px", lineHeight:1.5 }}>Confirmá que <b>"{tarea.tarea}"</b> está hecha y bien hecha.</p>
       {listaDe(tarea).some(i => !i.ok) && (
         <div style={{ marginBottom:14, padding:"9px 12px", borderRadius:8, background:"var(--mg-bad-soft)", border:"1px solid var(--mg-bad-line)", color:"var(--mg-bad)", fontSize:13 }}>
-          <b>Faltan:</b> {listaDe(tarea).filter(i => !i.ok).map(i => i.nombre).join(", ")}
+          <b>Faltan:</b> {listaDe(tarea).filter(i => !i.ok).map(textoItem).join(", ")}
         </div>
       )}
       <datalist id="mant-nombres-sup">{sugeridos.map(n => <option key={n} value={n} />)}</datalist>
