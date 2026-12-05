@@ -3,7 +3,7 @@ import { avisar, confirmar } from "./avisos.js";
 import { getAgregados, imgToBase64 } from "./datos.js";
 import { LOGO_AIXA, diasRestantes, fmtDateAixa, fmtDurAixa, formatDate } from "./formato.js";
 import { ESTADOS_MAT, detalleFaltante, resumenMateriales } from "./materiales.js";
-import { ESTADO_LABELS, normalizarMuebles, obraProgressAixa } from "./produccion.js";
+import { ESTADO_LABELS, minutosEnPausa, normalizarMuebles, obraProgressAixa } from "./produccion.js";
 
 // Si con este cambio quedaron todas las estaciones completas, ofrece el informe de cierre
 export function ofrecerInformeCierre(guardada) {
@@ -46,7 +46,7 @@ export function generarInformeCierre(obra) {
   const timelineHTML = stDur.map((s, i) => {
     const sl = {done:'Completado',active:'En progreso',blocked:'Bloqueado',pending:'Pendiente'}[s.status];
     const sc = {done:'#059669',active:'#D97706',blocked:'#DC2626',pending:'#94A3B8'}[s.status];
-    return `<div style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #f1f5f9"><div style="width:28px;height:28px;border-radius:50%;background:${sc};display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;flex-shrink:0">${i+1}</div><div style="flex:1"><div style="font-weight:600;font-size:13px;color:#1e293b">${s.name}</div><div style="font-size:11px;color:#64748b">${sl} · ${s.days} días${s.start_date ? ` · ${fmtDateAixa(s.start_date)}` : ''}${s.end_date ? ` → ${fmtDateAixa(s.end_date)}` : ''}</div>${s.operario || s.start_time || s.end_time || s.duration_min != null ? `<div style="font-size:11px;color:#475569">${s.operario ? `Operario: ${s.operario}` : ''}${s.operario && (s.start_time || s.end_time || s.duration_min != null) ? ' · ' : ''}${s.start_time || s.end_time ? `${s.start_time || '—'} → ${s.end_time || '—'}` : ''}${s.duration_min != null ? ` (${fmtDurAixa(s.duration_min)})` : ''}</div>` : ''}${s.note ? `<div style="font-size:11px;color:#94a3b8;margin-top:3px;font-style:italic">"${s.note}"</div>` : ''}</div></div>`;
+    return `<div style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #f1f5f9"><div style="width:28px;height:28px;border-radius:50%;background:${sc};display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;flex-shrink:0">${i+1}</div><div style="flex:1"><div style="font-weight:600;font-size:13px;color:#1e293b">${s.name}</div><div style="font-size:11px;color:#64748b">${sl} · ${s.days} días${s.start_date ? ` · ${fmtDateAixa(s.start_date)}` : ''}${s.end_date ? ` → ${fmtDateAixa(s.end_date)}` : ''}</div>${s.operario || s.start_time || s.end_time || s.duration_min != null ? `<div style="font-size:11px;color:#475569">${s.operario ? `Operario: ${s.operario}` : ''}${s.operario && (s.start_time || s.end_time || s.duration_min != null) ? ' · ' : ''}${s.start_time || s.end_time ? `${s.start_time || '—'} → ${s.end_time || '—'}` : ''}${s.duration_min != null ? ` (${fmtDurAixa(s.duration_min)}${minutosEnPausa(s) ? `, sin ${fmtDurAixa(minutosEnPausa(s))} de pausa` : ''})` : ''}</div>` : ''}${s.note ? `<div style="font-size:11px;color:#94a3b8;margin-top:3px;font-style:italic">"${s.note}"</div>` : ''}</div></div>`;
   }).join('');
 
   const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Informe de Cierre – ${obra.name}</title>

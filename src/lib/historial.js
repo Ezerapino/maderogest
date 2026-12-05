@@ -17,7 +17,7 @@ const CAMPOS_HISTORIAL = {
   monto_total: "Monto total", adelanto_cobrado: "Adelanto cobrado", adelanto_monto: "Monto del adelanto", adelanto_porcentaje: "% de adelanto",
   total_cobrado: "Total cobrado", total_fecha: "Fecha de cobro", plazo_pago: "Plazo de pago",
   status: "Estado", operario: "Operario", start_date: "Inicio", end_date: "Fin", start_time: "Hora de inicio", end_time: "Hora de fin",
-  duration_min: "Minutos", duration_manual: "Minutos cargados a mano", note: "Observación", description: "Descripción", due_date: "Fecha de entrega", client: "Cliente",
+  pausas: "Pausas", duration_min: "Minutos", duration_manual: "Minutos cargados a mano", note: "Observación", description: "Descripción", due_date: "Fecha de entrega", client: "Cliente",
   cantidad: "Cantidad", unidad: "Unidad", proveedor: "Proveedor", cantidad_recibida: "Cantidad recibida", orden_pedido: "Orden de pedido", numero_remito: "N° de remito",
   detalle: "Detalle", operarios: "Operarios", finalizada: "Finalizada", cliente: "Cliente", descripcion: "Descripción", monto: "Monto", cobrado: "Cobrado",
   rol: "Rol", email: "Email", title: "Título", responsible: "Responsable", station: "Estación", detail: "Detalle", datos: "Datos",
@@ -29,6 +29,7 @@ const VALORES_HISTORIAL = { ...ESTADOS_MAT, pending: "Pendiente", active: "En pr
 
 const nombreCampo = k => CAMPOS_HISTORIAL[k] || k.replace(/_/g, " ");
 const nombreElemento = e => typeof e !== "object" || e === null ? String(e)
+  : e.desde_hora ? `pausa ${formatDate(e.desde_fecha)} ${e.desde_hora} → ${e.hasta_hora ? `${e.hasta_fecha && e.hasta_fecha !== e.desde_fecha ? formatDate(e.hasta_fecha) + " " : ""}${e.hasta_hora}` : "sigue"}`
   : e.nombre || e.name || e.descripcion || e.title || e.path?.split("/").pop() || e.fecha || JSON.stringify(e).slice(0, 60);
 function valorHistorial(campo, v) {
   if (v === null || v === undefined || v === "") return "(vacío)";

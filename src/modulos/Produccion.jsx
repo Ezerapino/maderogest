@@ -6,7 +6,7 @@ import { apiFetch, crearTanda, deleteAixaObraApi, eliminarTanda, getAixaObras, g
 import { fmtDateAixa, fmtDateTimeAixa, fmtDurAixa, uid } from "../lib/formato.js";
 import { cantidadDe, cantidadPara, conReparto, entregaDeTanda, mueblesDeTanda, repartoDe, sinAsignarDe } from "../lib/tandas.js";
 import { generarInformeCierre, ofrecerInformeCierre } from "../lib/pdf.js";
-import { cambioEstacion, camposEstacion, daysDelayedAixa, etapaActual, fijarCodigos, isDelayedAixa, mkStations, nuevoCodigo, obraProgressAixa, reindexar } from "../lib/produccion.js";
+import { cambioEstacion, camposEstacion, daysDelayedAixa, enPausa, etapaActual, fijarCodigos, isDelayedAixa, minutosEnPausa, mkStations, nuevoCodigo, obraProgressAixa, pausaAbierta, pausasDe, reindexar } from "../lib/produccion.js";
 import { CerrarConAtras } from "../lib/atras.js";
 import { ModalEtiquetas } from "../components/ModalEtiquetas.jsx";
 import { Icono } from "../components/Icono.jsx";
@@ -143,9 +143,10 @@ export function AvanceModule({ sesion, entregas = [], proyectos = [], riesgos = 
     let guardada = null;
     try {
       guardada = await modificarFila("avance_obras", selectedObra, o => cambioEstacion(o, nombre, stationIdx, datos, sesion));
+      setShowStationModal(false);
       await recargar();
     } catch (e) { avisar(`No se pudo guardar la estación. ${e.message || ""}`, { tipo: "error" }); }
-    setGuardando(false); setShowStationModal(false);
+    setGuardando(false);
     ofrecerInformeCierre(guardada);
   }
 
@@ -365,7 +366,7 @@ export function AvanceModule({ sesion, entregas = [], proyectos = [], riesgos = 
               <button onClick={() => borrarTanda(obra)} title="Eliminar la tanda"
                 style={{ padding:"6px 12px", background:"var(--mg-bad-soft)", border:"1px solid var(--mg-bad-line)", borderRadius:8, color:"var(--mg-bad)", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:"'Inter', sans-serif" }}><Icono n="basura" /> Eliminar tanda</button>
             </>}
-            <button onClick={() => setEtiquetasDe({ ...obra, name: titulo(obra) })} title="Etiquetas de 62 × 100 mm con los códigos de barras de INICIO y FIN de cada estación, para la pistola del taller"
+            <button onClick={() => setEtiquetasDe({ ...obra, name: titulo(obra) })} title="Etiquetas de 62 × 100 mm con los códigos de barras de INICIO, PAUSA y FIN de cada estación, para la pistola del taller"
               style={{ padding:"6px 14px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text)", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:"'Inter', sans-serif", display:"flex", alignItems:"center", gap:4 }}>
               <Icono n="imprimir" /> Etiquetas (códigos)
             </button>
@@ -526,7 +527,9 @@ export function AvanceModule({ sesion, entregas = [], proyectos = [], riesgos = 
               {st.map((s, i) => {
                 const labels = { pending:"Pendiente", active:"En progreso", done:"Completado", blocked:"Bloqueado" };
                 const colors = { done:{bg:"var(--mg-ok-soft)",text:"var(--mg-ok)",border:"var(--mg-ok-line)"}, active:{bg:"var(--mg-warn-soft)",text:"var(--mg-warn)",border:"var(--mg-warn-line)"}, blocked:{bg:"var(--mg-bad-soft)",text:"var(--mg-bad)",border:"var(--mg-bad-line)"}, pending:{bg:"var(--mg-surface-2)",text:"var(--mg-text-4)",border:"var(--mg-line)"} };
-                const c = colors[s.status] || colors.pending;
+                const pausada = enPausa(s), abierta = pausaAbierta(s);
+                const cerradas = pausasDe(s).filter(p => p.hasta_hora).length, minPausa = minutosEnPausa(s);
+                const c = pausada ? { bg:"var(--mg-surface-2)", text:"var(--mg-warn)", border:"var(--mg-warn-line)" } : colors[s.status] || colors.pending;
                 let days = "";
                 if (s.start_date && s.end_date) { const d = Math.max(0, Math.floor((new Date(s.end_date)-new Date(s.start_date))/86400000)); days = `${d} días en esta etapa`; }
                 else if (s.start_date) { const d = Math.max(0, Math.floor((new Date()-new Date(s.start_date))/86400000)); days = `${d} días transcurridos`; }
@@ -549,7 +552,8 @@ export function AvanceModule({ sesion, entregas = [], proyectos = [], riesgos = 
                       </div>
                     )}
                     <div style={{ fontFamily:"'Sora', sans-serif", fontSize:14, fontWeight:700, color:"var(--mg-text)", textTransform:"uppercase", marginBottom:6 }}>{s.name}</div>
-                    <span style={{ display:"inline-block", padding:"3px 10px", borderRadius:99, background:c.bg, color:c.text, border:`1px solid ${c.border}`, fontSize:11, fontWeight:600 }}>{labels[s.status]}</span>
+                    <span style={{ display:"inline-block", padding:"3px 10px", borderRadius:99, background:c.bg, color:c.text, border:`1px solid ${c.border}`, fontSize:11, fontWeight:600 }}>{pausada ? "❚❚ En pausa" : labels[s.status]}</span>
+                    {pausada && <div style={{ fontSize:12, color:"var(--mg-warn)", fontWeight:600, marginTop:6 }}>Pausada desde el {fmtDateAixa(abierta.desde_fecha)} a las {abierta.desde_hora}</div>}
                     {days && <div style={{ fontSize:12, color:"var(--mg-text-4)", marginTop:8 }}>{days}</div>}
                     {s.operario && <div style={{ fontSize:12, color:"var(--mg-text-2)", marginTop:6 }}><Icono n="casco" /> {s.operario}</div>}
                     {(s.start_time || s.end_time || s.duration_min != null) && (
@@ -557,6 +561,7 @@ export function AvanceModule({ sesion, entregas = [], proyectos = [], riesgos = 
                         <Icono n="cronometro" /> {s.start_time || "—"} <Icono n="flechaDer" /> {s.end_time || "—"}{s.duration_min != null && <strong style={{ color:"var(--mg-accent)" }}> · {fmtDurAixa(s.duration_min)}</strong>}
                       </div>
                     )}
+                    {cerradas > 0 && <div style={{ fontSize:11, color:"var(--mg-text-3)", marginTop:3 }}>❚❚ {cerradas} pausa{cerradas === 1 ? "" : "s"} · {fmtDurAixa(minPausa) || "0 min"} sin contar</div>}
                     {s.note && <div style={{ fontSize:12, color:"var(--mg-text-4)", marginTop:6, borderTop:"1px solid var(--mg-surface-3)", paddingTop:6 }}>{s.note}</div>}
                     {s.start_date && <div style={{ fontSize:11, color:"var(--mg-line-strong)", marginTop:4 }}>Inicio: {fmtDateAixa(s.start_date)}</div>}
                     {s.end_date && <div style={{ fontSize:11, color:"var(--mg-line-strong)" }}>Fin: {fmtDateAixa(s.end_date)}</div>}

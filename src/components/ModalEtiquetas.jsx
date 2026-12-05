@@ -1,4 +1,4 @@
-// Elegir de qué estaciones imprimir la etiqueta (62 x 100 mm, Brother QL-800) con sus códigos de INICIO y FIN
+// Elegir de qué estaciones imprimir la etiqueta (62 x 100 mm, Brother QL-800) con sus códigos de INICIO, PAUSA y FIN
 import { useState } from "react";
 import { avisar } from "../lib/avisos.js";
 import { CerrarConAtras } from "../lib/atras.js";
@@ -19,7 +19,7 @@ export function ModalEtiquetas({ obra, onClose }) {
         <div style={{ padding: "18px 22px", borderBottom: "1px solid var(--mg-surface-3)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
           <div>
             <h2 style={{ fontFamily: "'Sora', sans-serif", fontSize: 17, fontWeight: 700, color: "var(--mg-text)", margin: 0 }}>Etiquetas de estaciones</h2>
-            <div style={{ fontSize: 12, color: "var(--mg-text-3)", marginTop: 3 }}>{obra.name} · una etiqueta de 62 × 100 mm por estación, con INICIO y FIN</div>
+            <div style={{ fontSize: 12, color: "var(--mg-text-3)", marginTop: 3 }}>{obra.name} · una etiqueta de 62 × 100 mm por estación, con INICIO, PAUSA y FIN</div>
           </div>
           <button onClick={onClose} aria-label="Cerrar" style={{ background: "var(--mg-surface-2)", border: "1px solid var(--mg-line)", borderRadius: 8, width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "var(--mg-text-3)", flexShrink: 0 }}><Icono n="cerrar" /></button>
         </div>

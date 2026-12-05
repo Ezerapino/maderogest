@@ -1,17 +1,17 @@
-// Pistola de códigos de barras del taller: hoja de ruta con un código de INICIO y otro de FIN por
-// estación. La pistola "tipea" el código como un teclado; al leerlo se registra la fecha y la hora
-// en la estación de la obra (Avance de Producción).
+// Pistola de códigos de barras del taller: hoja de ruta con un código de INICIO, uno de PAUSA y uno
+// de FIN por estación. La pistola "tipea" el código como un teclado; al leerlo se registra la fecha y
+// la hora en la estación de la obra (Avance de Producción). INICIO en una estación pausada la reanuda.
 import JsBarcode from "jsbarcode";
 import { modificarFila, sbFetch } from "./datos.js";
-import { calcDurMinAixa, fmtDateAixa, fmtDurAixa, sinAcentos } from "./formato.js";
-import { codigoDeEstacion, completarListoParaEntregar } from "./produccion.js";
+import { fmtDateAixa, fmtDurAixa, sinAcentos } from "./formato.js";
+import { codigoDeEstacion, completarListoParaEntregar, duracionEstacion, minutosPausa, pausaAbierta, pausasDe } from "./produccion.js";
 
 // Operario que se carga al escanear, si la estación de esa obra no tiene uno asignado
 export const OPERARIO_POR_ESTACION = { corte: "Vaca", enchapado: "Delio", agujereado: "Joel / Ivo" };
 export const operarioDeEstacion = s => s?.operario || OPERARIO_POR_ESTACION[sinAcentos(s?.name || "").trim()] || "";
 
 // Código (solo números, así entra en una etiqueta de 62 mm con barras gruesas):
-// 990 + 10 cifras que identifican la obra + N° de estación (2 cifras, desde 0) + 1 (inicio) o 2 (fin)
+// 990 + 10 cifras que identifican la obra + N° de estación (2 cifras, desde 0) + 1 (inicio), 2 (fin) o 3 (pausa)
 function clave(id) {
   const t = String(id).replace(/[^0-9a-z]/gi, "");
   let n;
@@ -19,11 +19,15 @@ function clave(id) {
   else { n = 2166136261; for (const c of String(id)) n = Math.imul(n ^ c.charCodeAt(0), 16777619) >>> 0; }
   return String(n).padStart(10, "0");
 }
-export const codigoEstacion = (obraId, idx, accion) => `990${clave(obraId)}${String(idx).padStart(2, "0")}${accion === "I" ? 1 : 2}`;
+const CIFRA_ACCION = { I: 1, F: 2, P: 3 };
+export const codigoEstacion = (obraId, idx, accion) => `990${clave(obraId)}${String(idx).padStart(2, "0")}${CIFRA_ACCION[accion]}`;
 export function leerCodigo(texto) {
-  const m = /^990(\d{10})(\d{2})([12])$/.exec(String(texto).trim());
-  return m && { clave: m[1], idx: Number(m[2]), accion: m[3] === "1" ? "I" : "F" };
+  const m = /^990(\d{10})(\d{2})([123])$/.exec(String(texto).trim());
+  return m && { clave: m[1], idx: Number(m[2]), accion: { 1: "I", 2: "F", 3: "P" }[m[3]] };
 }
+// Lo que hizo cada escaneo (R = INICIO sobre una estación en pausa: la reanuda)
+export const TEXTO_ACCION = { I: "iniciada", R: "reanudada", P: "pausada", F: "terminada" };
+export const NOMBRE_ACCION = { I: "inicio", R: "reanudación", P: "pausa", F: "fin" };
 
 // Errores del escaneo en sí (código desconocido, estación borrada): no se reintentan
 export class ErrorEscaneo extends Error {}
@@ -42,7 +46,7 @@ async function buscarObra(c) {
   return encontradas[0].id;
 }
 
-// Registra el inicio o el fin de la estación. Devuelve { tipo: "ok" | "aviso", ... } para mostrar en pantalla
+// Registra el inicio, la pausa, la reanudación o el fin de la estación. Devuelve { tipo: "ok" | "aviso", ... } para mostrar en pantalla
 export async function registrarEscaneo(codigo, cuando, sesion) {
   const p = leerCodigo(codigo);
   if (!p) throw new ErrorEscaneo("Código no reconocido.");
@@ -53,29 +57,53 @@ export async function registrarEscaneo(codigo, cuando, sesion) {
     const stations = o.stations || [];
     const s = stations.find((x, i) => codigoDeEstacion(x, i) === p.idx);
     if (!s) throw new ErrorEscaneo(`Esta etiqueta es de una estación que ya no existe en la obra "${o.name}".`);
-    const base = { obraId: o.id, obraNombre: o.tanda ? `${o.name} · ${o.tanda}` : o.name, estacion: s.name, accion: p.accion, hora };
-    if (p.accion === "I") {
-      if (s.status === "done") { r = { ...base, tipo: "aviso", cambio: false, detalle: "Esta estación ya estaba terminada. No se cambió nada." }; return null; }
-      if (s.status === "active" && s.start_time) { r = { ...base, tipo: "aviso", cambio: false, detalle: `Ya estaba iniciada el ${fmtDateAixa(s.start_date)} a las ${s.start_time}. No se cambió nada.` }; return null; }
-    } else if (s.status === "done" && s.end_time) {
-      r = { ...base, tipo: "aviso", cambio: false, detalle: `Ya estaba terminada el ${fmtDateAixa(s.end_date)} a las ${s.end_time}. No se cambió nada.` }; return null;
+    const abierta = pausaAbierta(s);
+    const accion = p.accion === "I" && s.status === "active" && abierta ? "R" : p.accion;
+    const base = { obraId: o.id, obraNombre: o.tanda ? `${o.name} · ${o.tanda}` : o.name, estacion: s.name, accion, hora };
+    const sinCambio = detalle => { r = { ...base, tipo: "aviso", cambio: false, detalle }; return null; };
+    const desde = q => `el ${fmtDateAixa(q.desde_fecha)} a las ${q.desde_hora}`;
+    if (accion === "I") {
+      if (s.status === "done") return sinCambio("Esta estación ya estaba terminada. No se cambió nada.");
+      if (s.status === "active" && s.start_time) return sinCambio(`Ya estaba iniciada el ${fmtDateAixa(s.start_date)} a las ${s.start_time}. No se cambió nada.`);
+    } else if (accion === "P") {
+      if (s.status === "done") return sinCambio("Esta estación ya estaba terminada: no se puede pausar. No se cambió nada.");
+      if (s.status !== "active" || !s.start_time) return sinCambio("Esta estación no estaba iniciada: escaneá primero el código de INICIO. No se cambió nada.");
+      if (abierta) return sinCambio(`Ya estaba en pausa desde ${desde(abierta)}. Para seguir, escaneá el código de INICIO. No se cambió nada.`);
+    } else if (accion === "F" && s.status === "done" && s.end_time) {
+      return sinCambio(`Ya estaba terminada el ${fmtDateAixa(s.end_date)} a las ${s.end_time}. No se cambió nada.`);
     }
     const antes = JSON.parse(JSON.stringify(s));
-    if (p.accion === "I") { s.status = "active"; s.start_date = fecha; s.start_time = hora; }
-    else { s.status = "done"; s.end_date = fecha; s.end_time = hora; }
+    let resumen = "", pausaCerrada = null;
+    if (accion === "I") { s.status = "active"; s.start_date = fecha; s.start_time = hora; delete s.pausas; }
+    else if (accion === "R") {
+      abierta.hasta_fecha = fecha; abierta.hasta_hora = hora;
+      resumen = `pausa de ${fmtDurAixa(minutosPausa(abierta)) || "0 min"}`;
+    } else if (accion === "P") {
+      s.pausas = [...pausasDe(s), { desde_fecha: fecha, desde_hora: hora, hasta_fecha: null, hasta_hora: null }];
+      const trabajado = duracionEstacion(s, fecha, hora);
+      if (trabajado != null) resumen = `${fmtDurAixa(trabajado) || "0 min"} trabajados hasta ahora`;
+    } else {
+      // Si estaba en pausa (se olvidaron de reanudar), la pausa termina con el FIN y no se cuenta
+      if (abierta) { pausaCerrada = { ...abierta }; abierta.hasta_fecha = fecha; abierta.hasta_hora = hora; }
+      s.status = "done"; s.end_date = fecha; s.end_time = hora;
+    }
     s.operario = operarioDeEstacion(s) || null;
-    if (!s.duration_manual) s.duration_min = calcDurMinAixa(s.start_date, s.end_date, s.start_time, s.end_time);
-    const faltaInicio = p.accion === "F" && !s.start_time;
+    if (!s.duration_manual) s.duration_min = duracionEstacion(s);
+    const faltaInicio = accion === "F" && !s.start_time;
+    const np = pausasDe(s).length;
+    if (accion === "F" && s.duration_min != null) resumen = fmtDurAixa(s.duration_min) + (np ? ` (sin ${np} pausa${np === 1 ? "" : "s"})` : "");
     const hist = o.history || [];
     const cambios = [{ nombre: s.name, antes }];
-    const antesListo = p.accion === "F" ? completarListoParaEntregar(stations, s, fecha, hora) : null;
+    const antesListo = accion === "F" ? completarListoParaEntregar(stations, s, fecha, hora) : null;
     if (antesListo) {
       cambios.push({ nombre: antesListo.name, antes: antesListo });
       hist.unshift({ user: sesion.nombre, role: sesion.rol, action: `Escaneo: estación "${antesListo.name}" completada sola al terminar "${s.name}"`, time: cuando.toISOString() });
     }
-    hist.unshift({ user: sesion.nombre, role: sesion.rol, action: `Escaneo: estación "${s.name}" ${p.accion === "I" ? "iniciada" : "terminada"} a las ${hora}${s.operario ? " · Operario: " + s.operario : ""}${p.accion === "F" && s.duration_min != null ? " · " + fmtDurAixa(s.duration_min) : ""}`, time: cuando.toISOString() });
-    r = { ...base, tipo: faltaInicio ? "aviso" : "ok", cambio: true, cambios, listo: !!antesListo, operario: s.operario, duracion: p.accion === "F" ? s.duration_min : null,
-      detalle: faltaInicio ? "No se había escaneado el INICIO: cargá la hora de inicio a mano en la estación." : "" };
+    hist.unshift({ user: sesion.nombre, role: sesion.rol, action: `Escaneo: estación "${s.name}" ${TEXTO_ACCION[accion]} a las ${hora}${s.operario ? " · Operario: " + s.operario : ""}${resumen ? " · " + resumen : ""}`, time: cuando.toISOString() });
+    const detalle = faltaInicio ? "No se había escaneado el INICIO: cargá la hora de inicio a mano en la estación."
+      : pausaCerrada ? `Estaba en pausa desde ${desde(pausaCerrada)}: el tiempo de la pausa no se cuenta. Si trabajaron sin escanear INICIO para reanudar, corregí la pausa a mano en la estación.`
+      : accion === "P" ? "Para seguir, escaneá el código de INICIO de esta estación." : "";
+    r = { ...base, tipo: faltaInicio || pausaCerrada ? "aviso" : "ok", cambio: true, cambios, listo: !!antesListo, operario: s.operario, resumen, detalle };
     return { stations, history: hist };
   });
   return r;
@@ -92,7 +120,7 @@ export async function deshacerEscaneo(r, sesion) {
     }
     if (!alguna) return null;
     const hist = o.history || [];
-    hist.unshift({ user: sesion.nombre, role: sesion.rol, action: `Escaneo deshecho: estación "${r.estacion}" (${r.accion === "I" ? "inicio" : "fin"} de las ${r.hora})`, time: new Date().toISOString() });
+    hist.unshift({ user: sesion.nombre, role: sesion.rol, action: `Escaneo deshecho: estación "${r.estacion}" (${NOMBRE_ACCION[r.accion] || "escaneo"} de las ${r.hora})`, time: new Date().toISOString() });
     return { stations, history: hist };
   });
 }
@@ -119,12 +147,12 @@ export async function enviarPendientes(sesion) {
 }
 
 // ─── ETIQUETAS (Brother QL-800, 62 x 100 mm) ──────────────────────────────────
-// Una etiqueta por estación, con su código de INICIO y de FIN, para pegar en la carpeta de la estación
+// Una etiqueta por estación, con su código de INICIO, de PAUSA y de FIN, para pegar en la carpeta de la estación
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function svgCodigo(texto) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  // Barras de 0,4 mm (1,5 px): el código entero mide unos 35 mm de ancho
-  JsBarcode(svg, texto, { format: "CODE128C", width: 1.5, height: 60, margin: 0, fontSize: 12, textMargin: 1, font: "monospace" });
+  // Barras de 0,4 mm (1,5 px): el código entero mide unos 35 mm de ancho; 9,5 mm de alto, para que entren los tres
+  JsBarcode(svg, texto, { format: "CODE128C", width: 1.5, height: 36, margin: 0, fontSize: 10, textMargin: 1, font: "monospace" });
   return svg.outerHTML;
 }
 
@@ -156,7 +184,9 @@ export async function imprimirEtiquetas(obra, indices) {
       <div class="obra">${esc(obra.name)}</div>
       <div class="datos">${[ot && `OT ${esc(ot)}`, obra.due_date && `Entrega ${fmtDateAixa(obra.due_date)}`].filter(Boolean).join(" · ")}</div>
       <div class="cod"><div class="tit ini">▶ INICIO</div>${svgCodigo(codigoEstacion(obra.id, codigoDeEstacion(s, i), "I"))}</div>
+      <div class="cod"><div class="tit pau">❚❚ PAUSA</div>${svgCodigo(codigoEstacion(obra.id, codigoDeEstacion(s, i), "P"))}</div>
       <div class="cod"><div class="tit fin">■ FIN</div>${svgCodigo(codigoEstacion(obra.id, codigoDeEstacion(s, i), "F"))}</div>
+      <div class="nota">Para seguir después de una pausa: INICIO</div>
     </div>`;
   }).join("");
 
@@ -169,13 +199,16 @@ export async function imprimirEtiquetas(obra, indices) {
       body { font-family: Arial, Helvetica, sans-serif; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .etq { width: 62mm; height: 100mm; padding: 3mm 3mm 2.5mm; overflow: hidden; display: flex; flex-direction: column; align-items: center; text-align: center; page-break-after: always; break-after: page; }
       .etq:last-child { page-break-after: auto; break-after: auto; }
-      .est { width: 100%; background: #000; color: #fff; font-size: 17pt; font-weight: 900; text-transform: uppercase; line-height: 1.15; padding: 1mm; border-radius: 1.5mm; }
+      .est { width: 100%; background: #000; color: #fff; font-size: 14pt; font-weight: 900; text-transform: uppercase; line-height: 1.1; padding: 1mm; border-radius: 1.5mm; }
+      .etq > * { flex-shrink: 0; }
       .op { font-size: 10pt; font-weight: 700; margin-top: 1mm; }
-      .obra { font-size: 11pt; font-weight: 800; text-transform: uppercase; margin-top: 1.5mm; line-height: 1.15; max-height: 2.4em; overflow: hidden; }
+      .obra { font-size: 10.5pt; font-weight: 800; text-transform: uppercase; margin-top: 1mm; line-height: 1.15; max-height: 2.4em; overflow: hidden; }
       .datos { font-size: 8.5pt; margin-top: 0.5mm; }
-      .cod { margin-top: auto; padding-top: 1.5mm; }
-      .cod + .cod { margin-top: 2.5mm; }
-      .tit { display: inline-block; font-size: 12pt; font-weight: 900; letter-spacing: 1px; margin-bottom: 0.8mm; padding: 0 3mm; border-radius: 1mm; }
+      .cod { margin-top: auto; padding-top: 1mm; }
+      .cod + .cod { margin-top: 1.2mm; }
+      .tit { display: inline-block; font-size: 10.5pt; font-weight: 900; letter-spacing: 1px; margin-bottom: 0.6mm; padding: 0 3mm; border-radius: 1mm; }
+      .pau { border: 0.6mm dashed #000; }
+      .nota { font-size: 7pt; margin-top: 0.6mm; }
       .ini { background: #000; color: #fff; }
       .fin { border: 0.6mm solid #000; }
       svg { display: block; margin: 0 auto; }

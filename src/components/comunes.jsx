@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { avisar } from "../lib/avisos.js";
-import { formatDate } from "../lib/formato.js";
+import { formatDate, hoyLocal } from "../lib/formato.js";
 import { CerrarConAtras } from "../lib/atras.js";
 import { linkFicha, navegar } from "../lib/rutas.js";
 import { getUltimoAviso, subirArchivo } from "../lib/datos.js";
@@ -89,6 +89,37 @@ export function ModalElegirEntrega({ titulo, entregas, color = "var(--mg-text)",
   );
 }
 
+// Pausas de una estación (Avance de Producción): desde / hasta con fecha y hora; sin "hasta" sigue en pausa
+function EditorPausas({ pausas, onChange, fechaBase, inputStyle }) {
+  const cambiar = (i, k, v) => onChange(pausas.map((p, j) => j === i ? { ...p, [k]: v } : p));
+  const chico = { ...inputStyle, padding: "7px 9px", fontSize: 12 };
+  const fila = (i, p, lado, titulo) => (
+    <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
+      <span style={{ width: 42, fontSize: 11, color: "var(--mg-text-3)" }}>{titulo}</span>
+      <input type="date" aria-label={`Pausa ${i + 1}: fecha ${titulo.toLowerCase()}`} value={p[`${lado}_fecha`] || ""} onChange={e => cambiar(i, `${lado}_fecha`, e.target.value)} style={{ ...chico, flex: 3 }} />
+      <input type="time" aria-label={`Pausa ${i + 1}: hora ${titulo.toLowerCase()}`} value={p[`${lado}_hora`] || ""} onChange={e => cambiar(i, `${lado}_hora`, e.target.value)} style={{ ...chico, flex: 2 }} />
+    </div>
+  );
+  return (
+    <div>
+      {pausas.map((p, i) => (
+        <div key={i} style={{ border: "1px solid var(--mg-line)", borderRadius: 8, padding: "8px 10px", marginBottom: 6, background: "var(--mg-surface)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: "var(--mg-text-2)" }}>Pausa {i + 1}{p.desde_hora && !p.hasta_hora ? " · sigue en pausa" : ""}</span>
+            <button type="button" onClick={() => onChange(pausas.filter((_, j) => j !== i))} title="Quitar esta pausa" aria-label={`Quitar la pausa ${i + 1}`}
+              style={{ padding: "2px 7px", fontSize: 11, border: "1px solid var(--mg-bad-line)", borderRadius: 5, background: "var(--mg-bad-soft)", color: "var(--mg-bad)", cursor: "pointer" }}><Icono n="cerrar" /></button>
+          </div>
+          {fila(i, p, "desde", "Desde")}
+          {fila(i, p, "hasta", "Hasta")}
+        </div>
+      ))}
+      <button type="button" onClick={() => { const f = fechaBase || hoyLocal(); onChange([...pausas, { desde_fecha: f, desde_hora: "", hasta_fecha: f, hasta_hora: "" }]); }}
+        style={{ padding: "6px 12px", fontSize: 12, fontWeight: 600, border: "1px dashed var(--mg-line-strong)", borderRadius: 8, background: "var(--mg-surface-2)", color: "var(--mg-text-2)", cursor: "pointer", fontFamily: "'Inter', sans-serif" }}>+ Agregar pausa</button>
+      <div style={{ fontSize: 11, color: "var(--mg-text-4)", marginTop: 5 }}>Dejá la hora de "Hasta" vacía si la estación sigue en pausa.</div>
+    </div>
+  );
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // GENERIC MODAL
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -123,6 +154,8 @@ export function ModalSimple({ title, onClose, onSave, fields }) {
                 <select value={form[fi.key]} onChange={e => setForm(f => ({...f, [fi.key]: e.target.value}))} style={inputStyle}>
                   {fi.options.map(op => <option key={op.v} value={op.v}>{op.l}</option>)}
                 </select>
+              ) : fi.type === "pausas" ? (
+                <EditorPausas pausas={form[fi.key] || []} onChange={v => setForm(f => ({...f, [fi.key]: v}))} fechaBase={form.start_date} inputStyle={inputStyle} />
               ) : fi.type === "textarea" ? (
                 <textarea value={form[fi.key]} rows={3} onChange={e => setForm(f => ({...f, [fi.key]: e.target.value}))}
                   style={{ ...inputStyle, resize:"vertical" }} />

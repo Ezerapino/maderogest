@@ -1,8 +1,7 @@
-// Escucha la pistola de códigos de barras en cualquier pantalla: registra el inicio o el fin de la
-// estación, abre la obra en Avance de Producción y muestra un cartel grande con sonido.
+// Escucha la pistola de códigos de barras en cualquier pantalla: registra el inicio, la pausa, la
+// reanudación o el fin de la estación, abre la obra en Avance de Producción y muestra un cartel grande con sonido.
 import { useEffect, useRef, useState } from "react";
 import { ErrorEscaneo, deshacerEscaneo, encolarEscaneo, enviarPendientes, esErrorDeRed, escaneosPendientes, leerCodigo, registrarEscaneo } from "../lib/escaneo.js";
-import { fmtDurAixa } from "../lib/formato.js";
 import { Icono } from "./Icono.jsx";
 
 // La pistola tipea muy rápido: si entre letra y letra pasan más de 60 ms es una persona
@@ -43,9 +42,9 @@ export function EscanerTaller({ sesion, onAbrir }) {
     const { sesion, onAbrir } = ref.current;
     try {
       const r = await registrarEscaneo(codigo, cuando, sesion);
-      const accion = r.accion === "I" ? "INICIADA" : "TERMINADA";
+      const accion = { I: "INICIADA", R: "REANUDADA", P: "EN PAUSA", F: "TERMINADA" }[r.accion];
       mostrar({ tipo: r.tipo, titulo: r.cambio ? `${r.estacion} — ${accion}` : r.estacion, obra: r.obraNombre,
-        linea: r.cambio ? [r.hora, r.operario, r.duracion != null && fmtDurAixa(r.duracion)].filter(Boolean).join(" · ") : "",
+        linea: r.cambio ? [r.hora, r.operario, r.resumen].filter(Boolean).join(" · ") : "",
         detalle: [r.detalle, r.listo && "LISTO PARA ENTREGAR también quedó completada."].filter(Boolean).join(" "), resultado: r.cambio ? r : null });
       onAbrir(r.obraId);
     } catch (e) {

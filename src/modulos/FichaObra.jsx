@@ -6,7 +6,7 @@ import { insertAixaObra, insertDiaAvance, insertMaterial, modificarFila, sbFetch
 import { formatDate, uid } from "../lib/formato.js";
 import { ESTADOS_MAT, MATERIAL_ESTADOS, UNIDADES, detalleFaltante, resumenMateriales } from "../lib/materiales.js";
 import { generarPDF, ofrecerInformeCierre } from "../lib/pdf.js";
-import { ESTACION_COLORES, SC_ENTREGA, cambioEstacion, camposEstacion, estadoEntrega, mkStations, obraProgressAixa } from "../lib/produccion.js";
+import { ESTACION_COLORES, SC_ENTREGA, cambioEstacion, camposEstacion, enPausa, estadoEntrega, mkStations, obraProgressAixa } from "../lib/produccion.js";
 import { ModalDiaAvance } from "./AvanceObra.jsx";
 import { ModalEtiquetas } from "../components/ModalEtiquetas.jsx";
 import { Icono } from "../components/Icono.jsx";
@@ -323,11 +323,11 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
             <div key={t.id} style={tarjeta}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
                 <h3 style={{ ...subtitulo, margin: 0 }}>{t.tanda} <span style={{ fontWeight: 500, color: "var(--mg-text-3)", fontSize: 12 }}>· {obraProgressAixa(t)}% · {ms.length} mueble{ms.length !== 1 ? "s" : ""}{pend ? ` (${pend} sin medidas)` : ""}{e ? ` · va con ${e.etiqueta || "la entrega"} (${formatDate(e.fecha)})` : ""}</span></h3>
-                <button onClick={() => setEtiquetasDe({ ...t, name: `${t.name} · ${t.tanda}`, due_date: e?.fecha || null })} title="Etiquetas de 62 × 100 mm con los códigos de barras de INICIO y FIN de cada estación, para la pistola del taller" style={botonAgregar}><Icono n="imprimir" /> Etiquetas</button>
+                <button onClick={() => setEtiquetasDe({ ...t, name: `${t.name} · ${t.tanda}`, due_date: e?.fecha || null })} title="Etiquetas de 62 × 100 mm con los códigos de barras de INICIO, PAUSA y FIN de cada estación, para la pistola del taller" style={botonAgregar}><Icono n="imprimir" /> Etiquetas</button>
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                 {(t.stations || []).map((s, i) => {
-                  const c = ESTACION_COLORES[s.status] || ESTACION_COLORES.pending;
+                  const c = ESTACION_COLORES[enPausa(s) ? "paused" : s.status] || ESTACION_COLORES.pending;
                   return (
                     <div key={i} onClick={() => setEditando({ tipo: "estacion", e: { etiqueta: t.tanda }, prod: t, idx: i })} title="Cambiar esta estación"
                       style={{ flex: "1 1 150px", border: `1px solid ${c.border}`, background: c.bg, borderRadius: 10, padding: "9px 11px", cursor: "pointer" }}>
@@ -345,11 +345,11 @@ export function FichaObra({ proyecto: p, entregas, sesion, riesgos = {}, onVolve
         const prod = de(datos.produccion, e);
         return (
           <div key={e.id} style={tarjeta}>
-            {encabezadoEntrega(e, prod && <button onClick={() => setEtiquetasDe(prod)} title="Etiquetas de 62 × 100 mm con los códigos de barras de INICIO y FIN de cada estación, para la pistola del taller" style={botonAgregar}><Icono n="imprimir" /> Etiquetas</button>)}
+            {encabezadoEntrega(e, prod && <button onClick={() => setEtiquetasDe(prod)} title="Etiquetas de 62 × 100 mm con los códigos de barras de INICIO, PAUSA y FIN de cada estación, para la pistola del taller" style={botonAgregar}><Icono n="imprimir" /> Etiquetas</button>)}
             {!prod ? <>{vacio("Sin registro en Avance de Producción.")}{botonCrear("produccion", e, "+ Agregar a Avance de Producción")}</> : (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                 {(prod.stations || []).map((s, i) => {
-                  const c = ESTACION_COLORES[s.status] || ESTACION_COLORES.pending;
+                  const c = ESTACION_COLORES[enPausa(s) ? "paused" : s.status] || ESTACION_COLORES.pending;
                   return (
                     <div key={i} onClick={() => setEditando({ tipo: "estacion", e, prod, idx: i })} title="Cambiar esta estación"
                       style={{ flex: "1 1 150px", border: `1px solid ${c.border}`, background: c.bg, borderRadius: 10, padding: "9px 11px", cursor: "pointer" }}>
