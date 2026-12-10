@@ -57,7 +57,7 @@ export async function armarResumen(db) {
     const conNombre = listas.some(l => l.obra_id === o.id) ? listas : [...listas, ...listas.filter(l => norm(l.obra_nombre) === norm(o.nombre) && !proyectos.some(p => p.id === l.obra_id) && !(produccion || []).some(t => t.id === l.obra_id)).slice(0, 1).map(l => ({ ...l, obra_id: o.id }))];
     const d = datosDeEntrega(o, { entregas: obras, produccion: produccion || [], materiales: conNombre, proximas });
     const items = d.items;
-    const faltaPedir = items.filter(i => !i.estado || i.estado === "pendiente");
+    const faltaPedir = items.filter(i => !i.estado || i.estado === "pendiente" || i.estado === "pedir_compras");
     const faltaRecibir = items.filter(i => i.estado === "pedido" || i.estado === "parcial");
     const link = linkFicha(proyectos.find(p => p.id === o.proyecto_id));
     const riesgo = evaluarRiesgo({ dias, estado: o.estado, produccion: d.produccion, faltaPedir: faltaPedir.length, faltaRecibir: faltaRecibir.length });

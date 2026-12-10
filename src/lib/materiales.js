@@ -4,7 +4,8 @@ import { proximasPorObra } from "./riesgo.js";
 import { entregaDeTanda, tandaEntregada } from "./tandas.js";
 
 export const MATERIAL_ESTADOS = [
-  { id: "pendiente", label: "Falta pedir",   color: "var(--mg-bad)" },
+  { id: "pendiente",     label: "Falta pedir LEO",     color: "var(--mg-bad)" },
+  { id: "pedir_compras", label: "Falta pedir MARCELO", color: "var(--mg-bad)" },
   { id: "pedido",    label: "Pedido",        color: "var(--mg-warn)" },
   { id: "parcial",   label: "Llegó parcial", color: "var(--mg-warn)" },
   { id: "recibido",  label: "Recibido",      color: "var(--mg-ok)" },
@@ -20,14 +21,18 @@ export const TIPOS_MATERIAL = ["MDF","Melamina","Madera maciza","Terciado / Mult
 export const UNIDADES = ["Unidades","m²","ml","Planchas","Tablas","Tiras","Cajas","Pares","Sets","kg","Litros","Metros"];
 export const TERMINACIONES = ["Mate","Brillante","Texturado","Natural","Pintado","Barnizado","Laqueado","Cromo","Negro mate","Blanco mate","Otro"];
 // "stock" = ya lo tenemos, no hay que pedirlo. El resto son estados de un material a pedir.
-export const ESTADOS_MAT = { stock:"En stock", pendiente:"Falta pedir", pedido:"Pedido – falta recibir", parcial:"Llegó incompleto", recibido:"Recibido" };
-export const ESTADOS_MAT_PEDIR = ["pendiente","pedido","parcial","recibido"];
-export const ESTADO_MAT_COLORS = { stock:{bg:"var(--mg-violeta-soft)",text:"var(--mg-violeta)",border:"var(--mg-violeta-line)"}, pendiente:{bg:"var(--mg-warn-soft)",text:"var(--mg-warn)",border:"var(--mg-warn-line)"}, pedido:{bg:"var(--mg-accent-soft)",text:"var(--mg-accent)",border:"var(--mg-accent-line)"}, parcial:{bg:"var(--mg-bad-soft)",text:"var(--mg-bad)",border:"var(--mg-bad-line)"}, recibido:{bg:"var(--mg-ok-soft)",text:"var(--mg-ok)",border:"var(--mg-ok-line)"} };
+// Cadena del pedido: "pendiente" (Falta pedir LEO: el pañol todavía no se lo pidió a compras) →
+// "pedir_compras" (Falta pedir MARCELO: ya se lo pidieron a compras) → "pedido" (compras lo pidió al proveedor)
+export const ESTADOS_MAT = { stock:"En stock", pendiente:"Falta pedir LEO", pedir_compras:"Falta pedir MARCELO", pedido:"Pedido – falta recibir", parcial:"Llegó incompleto", recibido:"Recibido" };
+export const ESTADOS_MAT_PEDIR = ["pendiente","pedir_compras","pedido","parcial","recibido"];
+// Sin pedir todavía al proveedor (sin estado = "pendiente")
+export const esFaltaPedir = estado => !estado || estado === "pendiente" || estado === "pedir_compras";
+export const ESTADO_MAT_COLORS = { stock:{bg:"var(--mg-violeta-soft)",text:"var(--mg-violeta)",border:"var(--mg-violeta-line)"}, pendiente:{bg:"var(--mg-warn-soft)",text:"var(--mg-warn)",border:"var(--mg-warn-line)"}, pedir_compras:{bg:"var(--mg-warn-soft)",text:"var(--mg-warn-strong)",border:"var(--mg-warn-line)"}, pedido:{bg:"var(--mg-accent-soft)",text:"var(--mg-accent)",border:"var(--mg-accent-line)"}, parcial:{bg:"var(--mg-bad-soft)",text:"var(--mg-bad)",border:"var(--mg-bad-line)"}, recibido:{bg:"var(--mg-ok-soft)",text:"var(--mg-ok)",border:"var(--mg-ok-line)"} };
 export const DIAS_ALERTA_MAT = 10;
 export const CAMPOS_BUSQUEDA_MAT = ["nombre","tipo","color","terminacion","marca","proveedor","orden_pedido","numero_remito","notas"];
 
 export function resumenMateriales(items = []) {
-  const faltaPedir = items.filter(i => !i.estado || i.estado === "pendiente");
+  const faltaPedir = items.filter(i => esFaltaPedir(i.estado));
   const faltaRecibir = items.filter(i => i.estado === "pedido" || i.estado === "parcial");
   return { faltaPedir, faltaRecibir, stock: items.filter(i => i.estado === "stock").length, recibidos: items.filter(i => i.estado === "recibido").length, completo: items.length > 0 && faltaPedir.length === 0 && faltaRecibir.length === 0 };
 }

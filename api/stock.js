@@ -30,8 +30,8 @@ export default async function handler(req, res) {
     if (body.accion === "contrastar") {
       if (!body.lista_id) throw httpError(400, "Falta la lista.");
       const pedidos = Array.isArray(body.item_ids) ? new Set(body.item_ids.map(String)) : null;
-      // "Falta pedir" (vinculados o no): los vinculados se revisan contra su producto
-      const elegible = it => (!it.estado || it.estado === "pendiente") && (!pedidos || pedidos.has(String(it.id)));
+      // "Falta pedir" LEO o MARCELO (vinculados o no): los vinculados se revisan contra su producto
+      const elegible = it => (!it.estado || it.estado === "pendiente" || it.estado === "pedir_compras") && (!pedidos || pedidos.has(String(it.id)));
 
       const { data: lista, error } = await db.from("materiales").select("id, items").eq("id", body.lista_id).single();
       if (error || !lista) throw httpError(404, "La lista de materiales ya no existe.");

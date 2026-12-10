@@ -32,7 +32,7 @@ export function porcentajeProduccion(stations) {
 export function faltantesMateriales(items) {
   const it = items || [];
   return {
-    faltaPedir: it.filter(i => !i.estado || i.estado === "pendiente").length,
+    faltaPedir: it.filter(i => !i.estado || i.estado === "pendiente" || i.estado === "pedir_compras").length,
     faltaRecibir: it.filter(i => i.estado === "pedido" || i.estado === "parcial").length,
   };
 }

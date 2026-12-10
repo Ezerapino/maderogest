@@ -37,7 +37,7 @@ Cómo está organizado el sistema:
 - "obra_aceptada": el presupuesto aceptado; fecha_aceptacion es la fecha de adjudicación.
 - "produccion": avance en el taller por estaciones (Programa, Corte, Enchapado, Agujereado, Armado y embalado, Listo para entregar), con estado (pending, active, done, blocked), fechas, horas, minutos (duration_min), operario y notas; "aclaraciones" son contratiempos o dudas registradas; "historial" son los cambios.
 - "avance_obra": instalación en el lugar, con registro por día (operarios y detalle) e informe final (pendientes a resolver).
-- "materiales": cada ítem con estado: stock (en stock), pendiente (falta pedir), pedido (falta recibir), parcial (llegó incompleto), recibido.
+- "materiales": cada ítem con estado: stock (en stock), pendiente (falta pedir: el pañol todavía no se lo pidió a compras), pedir_compras (falta pedir: ya está en manos de compras), pedido (falta recibir), parcial (llegó incompleto), recibido.
 - "agregados": ítems sumados a una entrega después de cargada.
 
 Reglas:

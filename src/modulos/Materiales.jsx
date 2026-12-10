@@ -6,7 +6,7 @@ import { apiFetch, borrarCarpetaStorage, contrastarConPanol, deleteFileAvance, d
 import { esImagenAceptada as esImagen, formatFileSizeAceptada as fmtTam } from "../lib/aceptadas.js";
 import { VisorFotos } from "../components/VisorFotos.jsx";
 import { diasHastaFecha, fmtDateAixa, sinAcentos, textoDiasEntrega, uid } from "../lib/formato.js";
-import { CAMPOS_BUSQUEDA_MAT, DIAS_ALERTA_MAT, ESTADOS_MAT, ESTADOS_MAT_PEDIR, ESTADO_MAT_COLORS, EXT_IMPORTABLES, TERMINACIONES, TIPOS_MATERIAL, UNIDADES, alertasMateriales, detalleFaltante, entregaDeLista, esListaGeneral, extArchivo, listaEntregada, normNombreObra, resumenMateriales } from "../lib/materiales.js";
+import { CAMPOS_BUSQUEDA_MAT, DIAS_ALERTA_MAT, ESTADOS_MAT, ESTADOS_MAT_PEDIR, ESTADO_MAT_COLORS, EXT_IMPORTABLES, esFaltaPedir, TERMINACIONES, TIPOS_MATERIAL, UNIDADES, alertasMateriales, detalleFaltante, entregaDeLista, esListaGeneral, extArchivo, listaEntregada, normNombreObra, resumenMateriales } from "../lib/materiales.js";
 import { proximasPorObra } from "../lib/riesgo.js";
 import { entregaDeTanda, tandasDeObra } from "../lib/tandas.js";
 import { generarPDFMateriales } from "../lib/pdf.js";
@@ -120,7 +120,7 @@ function ImportarMaterialesIA({ lista, onClose, onAgregar }) {
         {paso === "revisar" && (
           <>
             {observaciones && <div style={{ padding:"10px 14px", background:"var(--mg-warn-soft)", border:"1px solid var(--mg-warn-line)", borderRadius:8, color:"var(--mg-warn-strong)", fontSize:12, marginBottom:12 }}><Icono n="mensaje" /> {observaciones}</div>}
-            <div style={{ fontSize:12, color:"var(--mg-text-3)", marginBottom:8 }}>{items.length} materiales encontrados en "{archivoNombre}". Corregí lo que haga falta y destildá lo que no va. Se cargan todos como "Falta pedir"; quien controla el pañol marca después lo que ya está en stock.</div>
+            <div style={{ fontSize:12, color:"var(--mg-text-3)", marginBottom:8 }}>{items.length} materiales encontrados en "{archivoNombre}". Corregí lo que haga falta y destildá lo que no va. Se cargan todos como "Falta pedir LEO"; lo que esté en el pañol se marca "En stock" y Leo pasa a "Falta pedir MARCELO" lo que ya le pidió a compras.</div>
             <div style={{ overflowX:"auto", border:"1px solid var(--mg-line)", borderRadius:10 }}>
               <table style={{ width:"100%", borderCollapse:"collapse", fontSize:12 }}>
                 <thead><tr style={{ background:"var(--mg-surface-2)", color:"var(--mg-text-2)", textAlign:"left" }}>
@@ -336,7 +336,7 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
       if (!r.configurado) { if (avisarSiempre) avisar("El vínculo con el pañol (StockScanner) todavía no está configurado.", { tipo: "aviso" }); return; }
       await recargarLista(listaId);
       if (r.reservados) avisar(`${r.reservados} material${r.reservados !== 1 ? "es" : ""} en stock: quedó reservado en el pañol para esta obra.`, { tipo: "ok" });
-      else if (avisarSiempre) avisar(r.revisados ? `Nada para reservar.${r.avisos ? " Fijate los avisos en cada material." : ""}` : "No hay materiales \"Falta pedir\" sin revisar.", { tipo: "info" });
+      else if (avisarSiempre) avisar(r.revisados ? `Nada para reservar.${r.avisos ? " Fijate los avisos en cada material." : ""}` : "No hay materiales para pedir sin revisar.", { tipo: "info" });
     } catch (e) { avisar(`No se pudo revisar el pañol: ${e.message}`, { tipo: "error" }); }
     finally { if (avisarSiempre) setContrastando(false); }
   }
@@ -857,7 +857,7 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
                                   {it.stock_ref.auto && <span style={{ fontWeight:400, color:"var(--mg-text-4)" }}> (automático)</span>}
                                 </div>
                               )}
-                              {it.stock_aviso && (!it.estado || it.estado === "pendiente") && (
+                              {it.stock_aviso && esFaltaPedir(it.estado) && (
                                 <div style={{ marginTop:6, fontSize:12, color:"var(--mg-warn-strong)", background:"var(--mg-warn-soft)", border:"1px solid var(--mg-warn-line)", borderRadius:6, padding:"4px 8px" }}><Icono n="paquete" /> {it.stock_aviso}</div>
                               )}
                             </div>
@@ -907,10 +907,10 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
           <CerrarConAtras onClose={cerrarItemModal} />
           <div className="modal-caja" style={{ background:"var(--mg-surface)", borderRadius:14, width:"100%", maxWidth:560, maxHeight:"90vh", overflowY:"auto", padding:24, boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
             <h3 style={{ fontFamily:"'Sora', sans-serif", fontSize:16, fontWeight:700, color:"var(--mg-text)", margin:"0 0 14px" }}>{editingItem ? "Editar material" : "Agregar material"}</h3>
-            {/* Un material nuevo siempre entra como "Falta pedir": quien controla el stock del pañol lo marca después como "En stock" si ya está */}
+            {/* Un material nuevo siempre entra como "Falta pedir LEO": quien controla el stock del pañol lo marca después como "En stock" si ya está */}
             {!editingItem && (
               <div style={{ padding:"9px 12px", borderRadius:8, background:"var(--mg-warn-soft)", border:"1px solid var(--mg-warn-line)", color:"var(--mg-warn-strong)", fontSize:12, marginBottom:16, display:"flex", alignItems:"center", gap:6 }}>
-                <Icono n="carrito" /> Se carga como <b>Falta pedir</b>. Quien controla el pañol lo marca como "En stock" si ya está.
+                <Icono n="carrito" /> Se carga como <b>Falta pedir LEO</b>. Si está en el pañol queda "En stock"; cuando Leo se lo pida a compras, lo pasa a "Falta pedir MARCELO".
               </div>
             )}
             {editingItem && <div style={{ display:"flex", gap:8, marginBottom:16 }}>
@@ -1114,7 +1114,7 @@ function PanolMaterial({ itemData, setItemData, nuevo, entregada }) {
             {ref.unidad || ""}
           </label>
           <button type="button" style={btn} onClick={() => setEligiendo(v => !v)}>Cambiar</button>
-          {!enStock && itemData.stock_aviso && <div style={{ flexBasis:"100%", fontSize:12, color:"var(--mg-warn-strong)" }}>{itemData.stock_aviso} Queda en "Falta pedir"; se reserva solo cuando haya (botón "Revisar en pañol").</div>}
+          {!enStock && itemData.stock_aviso && <div style={{ flexBasis:"100%", fontSize:12, color:"var(--mg-warn-strong)" }}>{itemData.stock_aviso} Queda para pedir; se reserva solo cuando haya (botón "Revisar en pañol").</div>}
           {enStock && prodActual && disp(prodActual) < (Number(ref.cantidad) || 0) && (
             <div style={{ flexBasis:"100%", fontSize:12, color:"var(--mg-bad)" }}>Ojo: en el pañol hay solo {Math.max(0, disp(prodActual))} disponibles. Si lo dejás "En stock" se reserva igual y el pañol queda en negativo; si no está, marcá "Hay que pedirlo".</div>
           )}

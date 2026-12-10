@@ -248,7 +248,7 @@ export async function generarPDFDiaAvance(obra, dia) {
 }
 
 // ─── MATERIALES: lista completa con su estado (hoja apaisada) ─────────────────
-const CLASE_ESTADO_MAT = { stock: "info", recibido: "ok", pedido: "warn", parcial: "bad", pendiente: "bad" };
+const CLASE_ESTADO_MAT = { stock: "info", recibido: "ok", pedido: "warn", parcial: "bad", pendiente: "bad", pedir_compras: "bad" };
 export async function generarPDFMateriales(lista, entrega) {
   const win = abrirDocumento();
   if (!win) return;
