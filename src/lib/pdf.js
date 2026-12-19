@@ -2,7 +2,7 @@
 import { avisar, confirmar } from "./avisos.js";
 import { getAgregados, imgToBase64 } from "./datos.js";
 import { LOGO_AIXA, diasRestantes, fmtDateAixa, fmtDurAixa, formatDate } from "./formato.js";
-import { ESTADOS_MAT, detalleFaltante, resumenMateriales } from "./materiales.js";
+import { ESTADOS_MAT, detalleFaltante, detalleMedidas, resumenMateriales } from "./materiales.js";
 import { ESTADO_LABELS, minutosEnPausa, normalizarMuebles, obraProgressAixa } from "./produccion.js";
 
 // Si con este cambio quedaron todas las estaciones completas, ofrece el informe de cierre
@@ -256,7 +256,7 @@ export async function generarPDFMateriales(lista, entrega) {
   const r = resumenMateriales(items);
   const filas = items.map(it => {
     const est = it.estado || "pendiente";
-    const medidas = [it.largo && `L ${it.largo}`, it.ancho && `An ${it.ancho}`, it.espesor && `Esp ${it.espesor}`].filter(Boolean).join(" × ");
+    const medidas = detalleMedidas(it);
     const seg = [it.orden_pedido && `Ped. ${it.orden_pedido}`, it.numero_remito && `Rem. ${it.numero_remito}`].filter(Boolean).map(escHTML).join("<br>");
     const estTxt = est === "parcial" && it.cantidad_recibida ? `Llegó ${it.cantidad_recibida} de ${it.cantidad || "?"}` : ESTADOS_MAT[est];
     return `<tr>

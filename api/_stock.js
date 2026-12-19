@@ -143,7 +143,7 @@ export function cantidadDe(texto) {
   const n = m ? Number(m[0]) : NaN;
   return n > 0 ? n : null;
 }
-const UNIDADES = { u: ["unidad","unidades","u","un","unid","uni","pieza","piezas","pza"], placa: ["placa","placas","plancha","planchas","hoja","hojas"], m2: ["m2","m²","metro cuadrado","metros cuadrados"], ml: ["ml","metro lineal","metros lineales","metro","metros","mts","mt","m"], par: ["par","pares"], set: ["set","sets","juego","juegos","kit"], caja: ["caja","cajas"], kg: ["kg","kilo","kilos"], l: ["l","lt","lts","litro","litros"], tira: ["tira","tiras","barra","barras"] };
+const UNIDADES = { u: ["unidad","unidades","u","un","unid","uni","pieza","piezas","pza"], placa: ["placa","placas","plancha","planchas","hoja","hojas"], m2: ["m2","m²","metro cuadrado","metros cuadrados"], ml: ["ml","metro lineal","metros lineales","metro","metros","mts","mt","m"], par: ["par","pares"], set: ["set","sets","juego","juegos","kit"], caja: ["caja","cajas"], kg: ["kg","kilo","kilos"], l: ["l","lt","lts","litro","litros"], tira: ["tira","tiras","barra","barras"], rollo: ["rollo","rollos"] };
 function unidadNorm(u) {
   const s = String(u || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\.$/, "").trim();
   if (!s) return "";
@@ -152,7 +152,7 @@ function unidadNorm(u) {
 }
 // En el pañol casi todo está en "Unidades" (una placa, un par, una caja = 1): eso es compatible con
 // cualquier unidad que se cuente por piezas. Solo no coinciden las medidas (m², metros, kg, litros).
-const POR_PIEZA = new Set(["u", "placa", "par", "set", "caja", "tira"]);
+const POR_PIEZA = new Set(["u", "placa", "par", "set", "caja", "tira", "rollo"]);
 export function unidadesCompatibles(a, b) {
   const x = unidadNorm(a), y = unidadNorm(b);
   if (!x || !y || x === y) return true;

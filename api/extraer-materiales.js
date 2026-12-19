@@ -41,8 +41,8 @@ Reglas:
 - Si el documento describe muebles (por ejemplo "bajo mesada en melamina blanca 18 mm con 4 bisagras"), listá los materiales que menciona, no el mueble.
 - Si el mismo material aparece varias veces, unificalo en un renglón y sumá las cantidades cuando sea claro.
 - "nombre": descripción corta y clara del material, como la escribiría un carpintero (ej. "Melamina blanca 18 mm").
-- "tipo": uno de MDF, Melamina, Madera maciza, Terciado / Multilaminado, Vidrio, Espejo, Herraje, Bisagra, Corredera, Manija / Tirador, Tapacanto, Moldura / Perfil, Chapa, Pintura / Laca, Tela / Cuero, u Otro.
-- "cantidad": solo el número (ej. "12", "2.5"). "unidad": como figura (Planchas, Unidades, ml, m², Tiras, Cajas, Pares, etc.).
+- "tipo": uno de Melamina, MDF, Aglomerado, Terciado / Multilaminado, Madera maciza, Tapacanto / Filo ABS, Estructura metálica, Chapa, Vidrio, Espejo, Bisagra, Corredera, Manija / Tirador, Herraje, Moldura / Perfil, Pintura / Laca, Tela / Cuero, Adhesivo / Insumo, u Otro.
+- "cantidad": solo el número (ej. "12", "2.5"). "unidad": como figura (Placas, Unidades, ml, m², Rollos, Barras, Tiras, Cajas, Pares, Juegos, etc.).
 - "largo", "ancho", "espesor": en mm si se puede, solo el número.
 - "notas": aclaraciones útiles (a qué mueble o sector corresponde, dudas).
 - "observaciones": un resumen corto de lo que no pudiste leer o de lo que conviene revisar. Si no hay nada, "".

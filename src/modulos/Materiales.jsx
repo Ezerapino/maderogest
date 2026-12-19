@@ -6,7 +6,7 @@ import { apiFetch, borrarCarpetaStorage, contrastarConPanol, deleteFileAvance, d
 import { esImagenAceptada as esImagen, formatFileSizeAceptada as fmtTam } from "../lib/aceptadas.js";
 import { VisorFotos } from "../components/VisorFotos.jsx";
 import { diasHastaFecha, fmtDateAixa, sinAcentos, textoDiasEntrega, uid } from "../lib/formato.js";
-import { CAMPOS_BUSQUEDA_MAT, DIAS_ALERTA_MAT, ESTADOS_MAT, ESTADOS_MAT_PEDIR, ESTADO_MAT_COLORS, EXT_IMPORTABLES, esFaltaPedir, TERMINACIONES, TIPOS_MATERIAL, UNIDADES, alertasMateriales, detalleFaltante, entregaDeLista, esListaGeneral, extArchivo, listaEntregada, normNombreObra, resumenMateriales } from "../lib/materiales.js";
+import { CAMPOS_BUSQUEDA_MAT, DIAS_ALERTA_MAT, ESTADOS_MAT, ESTADOS_MAT_PEDIR, ESTADO_MAT_COLORS, EXT_IMPORTABLES, esFaltaPedir, CAMPOS_ESPECIFICOS_MAT, ETIQUETAS_CAMPO_MAT, GRUPOS_TIPO_MAT, TIPOS_MATERIAL, UNIDADES, detalleMedidas, perfilMaterial, alertasMateriales, detalleFaltante, entregaDeLista, esListaGeneral, extArchivo, listaEntregada, normNombreObra, resumenMateriales } from "../lib/materiales.js";
 import { proximasPorObra } from "../lib/riesgo.js";
 import { entregaDeTanda, tandasDeObra } from "../lib/tandas.js";
 import { generarPDFMateriales } from "../lib/pdf.js";
@@ -233,7 +233,7 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
 
   function abrirItemModal(item = null) {
     setEditingItem(item ? item.id : null);
-    setItemData(item ? { ...item, estado: item.estado || "pendiente", archivos: item.archivos || [] } : { nombre:"", tipo:"", cantidad:"", unidad:"Unidades", largo:"", ancho:"", espesor:"", color:"", terminacion:"", marca:"", proveedor:"", orden_pedido:"", numero_remito:"", cantidad_recibida:"", notas:"", estado:"pendiente", archivos:[] });
+    setItemData(item ? { ...item, estado: item.estado || "pendiente", archivos: item.archivos || [] } : { nombre:"", tipo:"", cantidad:"", unidad:"Unidades", modelo:"", material:"", largo:"", ancho:"", espesor:"", color:"", terminacion:"", marca:"", proveedor:"", orden_pedido:"", numero_remito:"", cantidad_recibida:"", notas:"", estado:"pendiente", archivos:[] });
     subidosModal.current = new Set();
     quitadosModal.current = [];
     setShowItemModal(true);
@@ -488,17 +488,14 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
   const seccionesMover = grupoSel?.p ? grupoSel.secciones : [];
   const seccionActual = seccionesMover.find(x => x.lista?.id === selected?.id);
 
-  const CAMPOS_ITEM = [
-    { key:"nombre",      label:"Descripción *",       type:"text",   ph:"Ej: Panel lateral izquierdo", full:true },
-    { key:"tipo",        label:"Tipo de material",     type:"combo",  opts:TIPOS_MATERIAL, ph:"Elegí o escribí" },
-    { key:"cantidad",    label:"Cantidad",             type:"text",   ph:"Ej: 1, 2.5" },
-    { key:"unidad",      label:"Unidad",               type:"combo",  opts:UNIDADES, ph:"Elegí o escribí (ej: tiras)" },
-    { key:"largo",       label:"Largo (mm/cm)",        type:"text",   ph:"Ej: 2400" },
-    { key:"ancho",       label:"Ancho (mm/cm)",        type:"text",   ph:"Ej: 600" },
-    { key:"espesor",     label:"Espesor (mm)",         type:"text",   ph:"Ej: 18" },
-    { key:"color",       label:"Color / Tono",         type:"text",   ph:"Ej: Blanco roto, Roble natural" },
-    { key:"terminacion", label:"Terminación",          type:"combo",  opts:TERMINACIONES, ph:"Elegí o escribí" },
-    { key:"marca",       label:"Marca",                type:"text",   ph:"Ej: Masisa, Arauco" },
+  // Datos propios del tipo de material: solo los que corresponden (melamina: medidas de placa, color...;
+  // tapacanto: ancho, espesor, metros por rollo; estructura: perfil, material, espesor de pared...).
+  // Si un material ya tiene cargado algún otro dato, se muestra igual para no esconderlo.
+  const perfil = perfilMaterial(itemData.tipo);
+  const camposPerfil = perfil?.campos || {};
+  const CAMPOS_TIPO = [...Object.keys(camposPerfil), ...CAMPOS_ESPECIFICOS_MAT.filter(k => !camposPerfil[k] && String(itemData[k] ?? "").trim())]
+    .map(k => { const c = camposPerfil[k] || ETIQUETAS_CAMPO_MAT[k]; return { key:k, label:c.label, type: c.opts ? "combo" : "text", opts:c.opts, ph:c.ph }; });
+  const CAMPOS_PEDIDO = [
     { key:"proveedor",   label:"Proveedor",            type:"text",   ph:"Ej: Maderería Centro", soloPedir:true },
     { key:"estado",      label:"Estado del pedido",    type:"select", opts:ESTADOS_MAT_PEDIR.map(v=>({v,l:ESTADOS_MAT[v]})), isObj:true, soloPedir:true, soloEditar:true },
     { key:"cantidad_recibida", label:"Cantidad que llegó", type:"text", ph:"Ej: 3", soloParcial:true },
@@ -506,6 +503,45 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
     { key:"numero_remito", label:"N° de remito",       type:"text",   ph:"Ej: R-0001234", soloPedir:true },
     { key:"notas",       label:"Notas adicionales",    type:"text",   ph:"Observaciones...", full:true },
   ].filter(f => (!f.soloPedir || itemData.estado !== "stock") && (!f.soloParcial || itemData.estado === "parcial") && (!f.soloEditar || editingItem));
+  // Unidades: primero las que se usan para este tipo
+  const unidadesSugeridas = perfil?.id !== "general" && perfil ? perfil.unidades : [];
+  const unidadesOtras = UNIDADES.filter(u => !unidadesSugeridas.includes(u));
+  const unidadPropia = itemData.unidad && !UNIDADES.includes(itemData.unidad) ? itemData.unidad : "";
+
+  // Al cambiar el tipo: se borran los datos que el tipo nuevo no usa y se pone su unidad habitual
+  // (si la unidad estaba sin tocar)
+  function cambiarTipo(tipo) {
+    setItemData(d => {
+      const antes = perfilMaterial(d.tipo), ahora = perfilMaterial(tipo);
+      const n = { ...d, tipo };
+      if (ahora && ahora.id !== "general") for (const k of CAMPOS_ESPECIFICOS_MAT) if (!ahora.campos[k]) n[k] = "";
+      if (ahora && (!d.unidad || d.unidad === "Unidades" || d.unidad === antes?.unidades?.[0])) n.unidad = ahora.unidades[0];
+      return n;
+    });
+  }
+
+  const lblCampo = { display:"block", fontSize:12, fontWeight:600, color:"var(--mg-text-2)", marginBottom:5 };
+  function renderCampo(f) {
+    return (
+      <div key={f.key} style={{ gridColumn: f.full ? "1 / -1" : "auto" }}>
+        <label style={lblCampo}>{f.label}</label>
+        {f.type === "combo" ? (
+          <>
+            <input list={`mat-opts-${f.key}`} value={itemData[f.key]||""} onChange={e => setItemData(d=>({...d,[f.key]:e.target.value}))} style={siSm} placeholder={f.ph||""} />
+            <datalist id={`mat-opts-${f.key}`}>{f.opts.map(o => <option key={o} value={o} />)}</datalist>
+          </>
+        ) : f.type === "select" ? (
+          <select value={itemData[f.key]||""} onChange={e => setItemData(d=>({...d,[f.key]:e.target.value}))} style={siSm}>
+            <option value="">— Seleccionar —</option>
+            {f.isObj ? f.opts.map(o=><option key={o.v} value={o.v}>{o.l}</option>) : f.opts.map(o=><option key={o} value={o}>{o}</option>)}
+          </select>
+        ) : (
+          <input type={f.type} value={itemData[f.key]||""} style={siSm} placeholder={f.ph||""}
+            onChange={e => { const v = e.target.value; setItemData(d => ({ ...d, [f.key]: v })); }} />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -824,7 +860,7 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
                   <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
                     {items.map(it => {
                       const ec = ESTADO_MAT_COLORS[it.estado] || ESTADO_MAT_COLORS.pendiente;
-                      const medidas = [it.largo&&`L: ${it.largo}`, it.ancho&&`An: ${it.ancho}`, it.espesor&&`Esp: ${it.espesor}`].filter(Boolean).join("  ·  ");
+                      const medidas = detalleMedidas(it);
                       const ok = it.estado==="recibido" || it.estado==="stock";
                       const buscado = itemCoincide(it);
                       const archivos = it.archivos || [];
@@ -936,31 +972,53 @@ export function MaterialesModule({ sesion, entregas = [], proyectos = [], tandas
               </div>
             )}
             <div className="grid-form" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-              {CAMPOS_ITEM.map(f => (
-                <div key={f.key} style={{ gridColumn: f.full ? "1 / -1" : "auto" }}>
-                  <label style={{ display:"block", fontSize:12, fontWeight:600, color:"var(--mg-text-2)", marginBottom:5 }}>{f.label}</label>
-                  {f.type === "combo" ? (
-                    <>
-                      <input list={`mat-opts-${f.key}`} value={itemData[f.key]||""} onChange={e => setItemData(d=>({...d,[f.key]:e.target.value}))} style={siSm} placeholder={f.ph||""} />
-                      <datalist id={`mat-opts-${f.key}`}>{f.opts.map(o => <option key={o} value={o} />)}</datalist>
-                    </>
-                  ) : f.type === "select" ? (
-                    <select value={itemData[f.key]||""} onChange={e => setItemData(d=>({...d,[f.key]:e.target.value}))} style={siSm}>
-                      <option value="">— Seleccionar —</option>
-                      {f.isObj ? f.opts.map(o=><option key={o.v} value={o.v}>{o.l}</option>) : f.opts.map(o=><option key={o} value={o}>{o}</option>)}
-                    </select>
-                  ) : (
-                    <input type={f.type} value={itemData[f.key]||""} style={siSm} placeholder={f.ph||""}
-                      onChange={e => { const v = e.target.value; setItemData(d => {
-                        const n = { ...d, [f.key]: v };
-                        // La cantidad a reservar sigue a la cantidad del material
-                        const cant = f.key === "cantidad" ? cantidadEntera(v) : 0;
-                        if (cant > 0 && d.stock_ref) n.stock_ref = { ...d.stock_ref, cantidad: cant };
-                        return n;
-                      }); }} />
-                  )}
+              {renderCampo({ key:"nombre", label:"Descripción *", type:"text", ph:"Ej: Panel lateral izquierdo", full:true })}
+              <div>
+                <label style={lblCampo}>Tipo de material</label>
+                <select value={itemData.tipo || ""} onChange={e => cambiarTipo(e.target.value)} style={siSm}>
+                  <option value="">— Elegí el tipo —</option>
+                  {itemData.tipo && !TIPOS_MATERIAL.includes(itemData.tipo) && <option value={itemData.tipo}>{itemData.tipo}</option>}
+                  {GRUPOS_TIPO_MAT.map(g => <optgroup key={g.grupo} label={g.grupo}>{g.tipos.map(t => <option key={t} value={t}>{t}</option>)}</optgroup>)}
+                </select>
+              </div>
+              <div>
+                <label style={lblCampo}>Cantidad</label>
+                <div style={{ display:"flex", gap:6 }}>
+                  <input value={itemData.cantidad||""} placeholder="Ej: 3" style={{ ...siSm, flex:"0 0 38%", minWidth:0 }}
+                    onChange={e => { const v = e.target.value; setItemData(d => {
+                      const n = { ...d, cantidad: v };
+                      // La cantidad a reservar sigue a la cantidad del material
+                      const cant = cantidadEntera(v);
+                      if (cant > 0 && d.stock_ref) n.stock_ref = { ...d.stock_ref, cantidad: cant };
+                      return n;
+                    }); }} />
+                  <select value={itemData.unidad || ""} onChange={e => setItemData(d => ({ ...d, unidad: e.target.value }))} style={{ ...siSm, flex:1, minWidth:0 }} title="Unidad">
+                    {!itemData.unidad && <option value="">Unidad</option>}
+                    {unidadPropia && <option value={unidadPropia}>{unidadPropia}</option>}
+                    {unidadesSugeridas.length > 0 ? (
+                      <>
+                        <optgroup label={`Para ${itemData.tipo}`}>{unidadesSugeridas.map(u => <option key={u} value={u}>{u}</option>)}</optgroup>
+                        <optgroup label="Otras">{unidadesOtras.map(u => <option key={u} value={u}>{u}</option>)}</optgroup>
+                      </>
+                    ) : UNIDADES.map(u => <option key={u} value={u}>{u}</option>)}
+                  </select>
                 </div>
-              ))}
+              </div>
+            </div>
+            {perfil ? (
+              <div style={{ marginTop:16, padding:"12px 14px 14px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:10 }}>
+                <div style={{ fontSize:11, fontWeight:700, letterSpacing:0.4, textTransform:"uppercase", color:"var(--mg-text-3)", marginBottom:10 }}>
+                  {perfil.de ? `Datos de ${perfil.de}` : "Medidas y detalles"}
+                </div>
+                <div className="grid-form" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+                  {CAMPOS_TIPO.map(renderCampo)}
+                </div>
+              </div>
+            ) : (
+              <div style={{ marginTop:12, fontSize:12, color:"var(--mg-text-4)" }}>Elegí el tipo de material para cargar sus medidas y datos (cada tipo pide solo lo que corresponde).</div>
+            )}
+            <div className="grid-form" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12, marginTop:16 }}>
+              {CAMPOS_PEDIDO.map(renderCampo)}
             </div>
             <PanolMaterial itemData={itemData} setItemData={setItemData} nuevo={!editingItem} entregada={listaEntregada(selected, entregas, tandas)} />
             {/* Archivos del material (PDF, fotos, planos, planillas...) */}
