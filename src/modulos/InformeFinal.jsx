@@ -370,10 +370,10 @@ function DeclaracionEntrega({ pendientes }) {
   </>;
 }
 
-// ─── Pantalla para que firme el encargado / arquitecto / cliente (informe final y fichas técnicas) ───
+// ─── Pantalla para que firme el encargado / arquitecto / cliente (informe final, fichas técnicas y colocación) ───
 export function ModalFirma({ titulo, etiqueta = "Conformidad de entrega", declaracion, cargos = CARGOS,
   nota = "Al firmar, el informe queda cerrado y no se puede cambiar. Es una firma electrónica de conformidad, no una firma digital con certificado.",
-  ocupado, paso, onClose, onFirmar }) {
+  conEmail = true, textoBoton = "Firmar y enviar PDF", ocupado, paso, onClose, onFirmar }) {
   const [nombre, setNombre] = useState("");
   const [cargo, setCargo] = useState(cargos[0]);
   const [otroCargo, setOtroCargo] = useState("");
@@ -412,9 +412,11 @@ export function ModalFirma({ titulo, etiqueta = "Conformidad de entrega", declar
         </div>
         {cargo === "Otro" && <input value={otroCargo} onChange={e => setOtroCargo(e.target.value)} placeholder="Ej: Jefe de mantenimiento" style={{ ...inp, marginBottom: 14 }} />}
 
+        {conEmail && <>
         <label style={lbl}>Email para mandarle el PDF (opcional)</label>
         <input type="email" inputMode="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="encargado@empresa.com" autoComplete="off" style={{ ...inp, borderColor: emailOk ? BORDE : "var(--mg-bad-line)", marginBottom: 4 }} />
         <div style={{ fontSize: 12, color: emailOk ? GRIS : "var(--mg-bad)", marginBottom: 16 }}>{emailOk ? "También le llega a la lista de avisos de MaderoGest (los mismos de las alertas)." : "Revisá el email."}</div>
+        </>}
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
           <label style={lbl}>Firma</label>
@@ -425,7 +427,7 @@ export function ModalFirma({ titulo, etiqueta = "Conformidad de entrega", declar
         {paso && <div style={{ marginTop: 14, fontSize: 13, fontWeight: 600, color: "var(--mg-accent)" }}>{paso}</div>}
         <button onClick={() => onFirmar({ nombre: nombre.trim(), cargo: cargoFinal, email: email.trim(), imagenData: padRef.current.imagen() })} disabled={!listo}
           style={{ ...boton(listo ? NARANJA : "var(--mg-line-strong)"), width: "100%", marginTop: 16, minHeight: 52, fontSize: 15, cursor: listo ? "pointer" : "not-allowed" }}>
-          <Icono n="check" /> {ocupado ? "Firmando…" : "Firmar y enviar PDF"}
+          <Icono n="check" /> {ocupado ? "Firmando…" : textoBoton}
         </button>
         <p style={{ fontSize: 11.5, color: "var(--mg-text-4)", textAlign: "center", lineHeight: 1.5, marginTop: 10 }}>{nota}</p>
       </div>
@@ -433,6 +435,8 @@ export function ModalFirma({ titulo, etiqueta = "Conformidad de entrega", declar
   );
 }
 
+// El lienzo no entiende las variables de color: la firma va siempre en tinta oscura sobre blanco, también en modo oscuro
+const TINTA_FIRMA = "#15181D";
 // Lienzo para firmar con el dedo o el mouse. ref: { imagen() → dataURL PNG recortado, borrar() }
 function PadFirma({ ref, onCambio }) {
   const canvasRef = useRef(null);
@@ -447,7 +451,7 @@ function PadFirma({ ref, onCambio }) {
       if (c.width === Math.round(w * r) && c.height === Math.round(h * r)) return;
       c.width = Math.round(w * r); c.height = Math.round(h * r);
       const ctx = c.getContext("2d");
-      ctx.scale(r, r); ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "var(--mg-text)"; ctx.lineWidth = 2.4;
+      ctx.scale(r, r); ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = TINTA_FIRMA; ctx.lineWidth = 2.4;
       if (trazos.current) { trazos.current = 0; onCambio(false); }
     };
     ajustar();
@@ -475,7 +479,7 @@ function PadFirma({ ref, onCambio }) {
   });
 
   const punto = e => { const r = canvasRef.current.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-  const bajar = e => { e.preventDefault(); canvasRef.current.setPointerCapture(e.pointerId); ultimo.current = punto(e); const ctx = canvasRef.current.getContext("2d"); ctx.beginPath(); ctx.arc(ultimo.current.x, ultimo.current.y, 1.2, 0, Math.PI * 2); ctx.fillStyle = "var(--mg-text)"; ctx.fill(); };
+  const bajar = e => { e.preventDefault(); canvasRef.current.setPointerCapture(e.pointerId); ultimo.current = punto(e); const ctx = canvasRef.current.getContext("2d"); ctx.beginPath(); ctx.arc(ultimo.current.x, ultimo.current.y, 1.2, 0, Math.PI * 2); ctx.fillStyle = TINTA_FIRMA; ctx.fill(); };
   const mover = e => {
     if (!ultimo.current) return;
     e.preventDefault();
@@ -488,7 +492,7 @@ function PadFirma({ ref, onCambio }) {
   return (
     <div style={{ position: "relative" }}>
       <canvas ref={canvasRef} onPointerDown={bajar} onPointerMove={mover} onPointerUp={subir} onPointerCancel={subir} onPointerLeave={subir}
-        style={{ width: "100%", height: "min(46vh, 260px)", display: "block", touchAction: "none", background: "var(--mg-surface)", border: `2px dashed var(--mg-line-strong)`, borderRadius: 12, cursor: "crosshair" }} />
+        style={{ width: "100%", height: "min(46vh, 260px)", display: "block", touchAction: "none", background: "#fff", border: `2px dashed var(--mg-line-strong)`, borderRadius: 12, cursor: "crosshair" }} />
       <div style={{ position: "absolute", left: 16, right: 16, bottom: 34, borderBottom: "1px solid var(--mg-line)", pointerEvents: "none" }} />
       <div style={{ position: "absolute", left: 16, bottom: 12, fontSize: 11, color: "var(--mg-text-4)", pointerEvents: "none" }}>Firmá acá con el dedo</div>
     </div>

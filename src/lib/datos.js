@@ -232,7 +232,7 @@ export async function eliminarEntregaDefinitiva(id) {
   }
   await eliminarListasMateriales(id);
   // Fichas de colocación de la entrega, con sus fotos y videos
-  for (const d of (await sbFetch(`colocacion_dias?obra_id=eq.${encodeURIComponent(id)}&select=archivos`).catch(() => [])) || []) await borrarArchivos(d.archivos);
+  for (const d of (await sbFetch(`colocacion_dias?obra_id=eq.${encodeURIComponent(id)}`).catch(() => [])) || []) await borrarArchivos([...(d.archivos || []), d.firma?.imagen].filter(Boolean));
   await sbFetch(`colocacion_dias?obra_id=eq.${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
   await sbFetch(`cobros?obra_id=eq.${id}`, { method: "DELETE" });
   await sbFetch(`avance_obras?obra_id=eq.${id}`, { method: "DELETE" });
@@ -460,8 +460,13 @@ export async function getColocacionDias(entregaId) { return sbFetch(`colocacion_
 export async function insertColocacionDia(dia) { return sbFetch("colocacion_dias", { method: "POST", body: JSON.stringify(dia) }); }
 export async function updateColocacionDia(id, data) { return sbFetch(`colocacion_dias?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ ...data, editado_en: new Date().toISOString() }) }); }
 export async function deleteColocacionDia(dia) {
-  await borrarArchivos(dia.archivos);
+  await borrarArchivos([...(dia.archivos || []), dia.firma?.imagen].filter(Boolean));
   await sbFetch(`colocacion_dias?id=eq.${dia.id}`, { method: "DELETE" });
+}
+// Quita la firma para poder corregir la ficha. Solo admin (la base lo rechaza a los demás, supabase/16)
+export async function reabrirColocacionDia(dia) {
+  await updateColocacionDia(dia.id, { firma: null });
+  if (dia.firma?.imagen?.path) await deleteFileAvance(dia.firma.imagen.path).catch(() => {});
 }
 // Tope por archivo del almacenamiento de Supabase (plan gratuito: 50 MB)
 export const MAX_MB_ARCHIVO = 50;

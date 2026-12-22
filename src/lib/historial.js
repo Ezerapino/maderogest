@@ -12,7 +12,7 @@ export const TABLAS_HISTORIAL = {
   colocacion_dias: "Colocación (ficha del día)",
 };
 const CAMPOS_HISTORIAL = {
-  colocadores: "Colocadores", hora_llegada: "Llegada", hora_salida: "Salida", trabajo: "Trabajo realizado", pendientes: "Pendientes",
+  colocadores: "Colocadores", hora_llegada: "Llegada", hora_salida: "Salida", trabajo: "Trabajo realizado", pendientes: "Pendientes", firma: "Firma de conformidad",
   nombre: "Nombre", lugar: "Dirección", direccion: "Dirección", fecha: "Fecha", fecha_inicio: "Fecha de inicio", estado: "Estado",
   muebles: "Muebles", notas: "Notas", etiqueta: "Etiqueta", archivada: "Archivada", archivada_en: "Archivada el",
   stations: "Estación", clarifications: "Aclaración", items: "Material", adicionales: "Adicional", archivos: "Archivo",

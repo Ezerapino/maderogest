@@ -6,9 +6,11 @@ import { EtiquetaConDictado, hayDictado } from "../components/Dictado.jsx";
 import { Icono } from "../components/Icono.jsx";
 import { avisar, confirmar } from "../lib/avisos.js";
 import { CerrarConAtras } from "../lib/atras.js";
-import { MAX_MB_ARCHIVO, authUid, deleteColocacionDia, deleteFileAvance, getColocacionDias, getColocacionResumen, insertColocacionDia, modificarFila, subirArchivoColocacion, updateColocacionDia } from "../lib/datos.js";
-import { formatDate, hoyLocal, sinAcentos } from "../lib/formato.js";
+import { MAX_MB_ARCHIVO, authUid, b64ToBlob, deleteColocacionDia, deleteFileAvance, getColocacionDias, getColocacionResumen, insertColocacionDia, modificarFila, reabrirColocacionDia, subirArchivoColocacion, updateColocacionDia } from "../lib/datos.js";
+import { fmtDateTimeAixa, formatDate, hoyLocal, sinAcentos } from "../lib/formato.js";
+import { ModalFirma } from "./InformeFinal.jsx";
 
+const CARGOS_COLOCACION = ["Cliente", "Encargado de obra", "Arquitecto"];
 const DIAS_ENTREGADA_VISIBLE = 60;   // una entrega ya entregada (y archivada) sigue en la lista estos días, para la colocación
 const esImagen = f => (f.type || "").startsWith("image/") || /\.(jpe?g|png|gif|webp|heic)$/i.test(f.name || "");
 const esVideo = f => (f.type || "").startsWith("video/") || /\.(mp4|mov|webm|3gp|m4v)$/i.test(f.name || "");
@@ -132,6 +134,11 @@ function DetalleColocacion({ entrega, proyecto, sesion, miUid, esAdmin, puedeCar
     if (!await confirmar(`¿Eliminar la ficha del ${formatDate(d.fecha)} con sus fotos y videos?`)) return;
     try { await deleteColocacionDia(d); await cargar(); } catch (e) { avisar(`No se pudo eliminar: ${e.message}`, { tipo: "error" }); }
   }
+  async function reabrir(d) {
+    if (!await confirmar(`¿Reabrir la ficha del ${formatDate(d.fecha)}? Se borra la firma de ${d.firma?.nombre || "conformidad"} y hay que volver a hacerla firmar.`, { boton: "Reabrir" })) return;
+    try { await reabrirColocacionDia(d); await cargar(); avisar("Ficha reabierta: ya se puede editar."); }
+    catch (e) { avisar(`No se pudo reabrir: ${e.message}`, { tipo: "error" }); }
+  }
   async function borrarArchivo(d, a) {
     if (!await confirmar(`¿Eliminar ${esVideo(a) ? "este video" : "esta foto"}?`)) return;
     try {
@@ -175,7 +182,8 @@ function DetalleColocacion({ entrega, proyecto, sesion, miUid, esAdmin, puedeCar
             {dias.map(d => {
               const archivos = d.archivos || [];
               const fotos = archivos.filter(esImagen), videos = archivos.filter(esVideo), otros = archivos.filter(a => !esImagen(a) && !esVideo(a));
-              const edita = puedeEditar(d);
+              // Firmada: no se edita ni se le quitan fotos (sí se pueden sumar). El admin la puede reabrir o borrar
+              const propia = puedeEditar(d), edita = propia && !d.firma;
               return (
                 <div key={d.id} style={{ background:"var(--mg-surface)", border:"1px solid var(--mg-line)", borderRadius:12, overflow:"hidden" }}>
                   <div style={{ padding:"12px 16px", background:"var(--mg-surface-2)", borderBottom:"1px solid var(--mg-line)", display:"flex", justifyContent:"space-between", alignItems:"center", gap:8, flexWrap:"wrap" }}>
@@ -187,8 +195,9 @@ function DetalleColocacion({ entrega, proyecto, sesion, miUid, esAdmin, puedeCar
                         {d.creado_por && <span style={{ color:"var(--mg-text-4)" }}>Cargó: {d.creado_por}</span>}
                       </div>
                     </div>
-                    {edita && <div style={{ display:"flex", gap:6 }}>
-                      <button onClick={() => setModal({ dia: d })} style={{ ...btn, padding:"5px 12px", fontSize:12 }}><Icono n="editar" /> Editar</button>
+                    {(edita || esAdmin) && <div style={{ display:"flex", gap:6 }}>
+                      {edita ? <button onClick={() => setModal({ dia: d })} style={{ ...btn, padding:"5px 12px", fontSize:12 }}><Icono n="editar" /> {puedeFirmarse(d) ? "Editar / firmar" : "Editar"}</button>
+                        : <button onClick={() => reabrir(d)} title="Borra la firma para poder corregir la ficha" style={{ ...btn, padding:"5px 12px", fontSize:12 }}><Icono n="editar" /> Reabrir</button>}
                       <button onClick={() => borrarDia(d)} title="Eliminar la ficha" style={{ ...btn, padding:"5px 9px", fontSize:12, background:"var(--mg-bad-soft)", border:"1px solid var(--mg-bad-line)", color:"var(--mg-bad)" }}><Icono n="basura" /></button>
                     </div>}
                   </div>
@@ -222,9 +231,10 @@ function DetalleColocacion({ entrega, proyecto, sesion, miUid, esAdmin, puedeCar
                     )}
                     {otros.map((f, i) => <div key={f.path || i} style={{ fontSize:12, marginBottom:6 }}><a href={f.url} target="_blank" rel="noreferrer" style={{ color:"var(--mg-accent)" }}><Icono n="clip" /> {f.name}</a></div>)}
                     {!d.trabajo && !d.pendientes && !archivos.length && <div style={{ fontSize:12, color:"var(--mg-text-4)", marginBottom:8 }}>Ficha sin datos.</div>}
-                    {edita && (subiendo[d.id]
+                    {propia && (subiendo[d.id]
                       ? <div style={{ fontSize:12, fontWeight:600, color:"var(--mg-accent)" }}>{subiendo[d.id]}</div>
                       : <SelectorArchivos compacto onArchivos={fs => agregarArchivos(d, fs)} />)}
+                    {d.firma && <Conformidad firma={d.firma} />}
                   </div>
                 </div>
               );
@@ -243,6 +253,20 @@ function Bloque({ titulo, color = "var(--mg-text-4)", children }) {
     <div style={{ marginBottom:12 }}>
       <div style={{ fontSize:11, color, fontWeight:600, textTransform:"uppercase", letterSpacing:0.5, marginBottom:5 }}>{titulo}</div>
       {typeof children === "string" ? <div style={{ fontSize:14, color:"var(--mg-text)", lineHeight:1.55, whiteSpace:"pre-line" }}>{children}</div> : children}
+    </div>
+  );
+}
+const puedeFirmarse = d => !d.firma && !!d.trabajo;
+// La firma de conformidad y la aclaración, al pie de la ficha
+function Conformidad({ firma }) {
+  return (
+    <div style={{ display:"flex", alignItems:"center", gap:12, flexWrap:"wrap", marginTop:14, padding:12, borderRadius:10, border:"1px solid var(--mg-line)", background:"var(--mg-surface-2)" }}>
+      {firma.imagen?.url && <img src={firma.imagen.url} alt={`Firma de ${firma.nombre}`} style={{ height:64, maxWidth:180, objectFit:"contain", background:"#fff", border:"1px solid var(--mg-line)", borderRadius:8, padding:4 }} />}
+      <div style={{ flex:"1 1 180px", minWidth:0, fontSize:12, color:"var(--mg-text-3)", lineHeight:1.5 }}>
+        <div style={{ fontSize:11, fontWeight:600, textTransform:"uppercase", letterSpacing:0.5, color:"var(--mg-ok)" }}><Icono n="check" /> Firmado en conformidad</div>
+        <div style={{ fontSize:14, fontWeight:700, color:"var(--mg-text)" }}>{firma.nombre}{firma.cargo ? <span style={{ fontWeight:500 }}> ({firma.cargo})</span> : null}</div>
+        {fmtDateTimeAixa(firma.fecha)}{firma.tomada_por ? ` · registró ${firma.tomada_por}` : ""}
+      </div>
     </div>
   );
 }
@@ -292,7 +316,9 @@ function ModalFicha({ dia, entrega, sesion, onClose, onGuardada }) {
   const [estado, setEstado] = useState("");        // texto mientras guarda / sube
   const colaActual = useRef(cola);
   useEffect(() => { colaActual.current = cola; }, [cola]);
+  const [firmando, setFirmando] = useState(false); // pantalla de la firma de conformidad abierta
   const ocupado = !!estado;
+  const firmada = !!guardada?.firma;               // ya firmada: solo falta terminar de subir archivos
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const si = { width:"100%", padding:"11px 13px", background:"var(--mg-surface-2)", border:"1px solid var(--mg-line)", borderRadius:8, color:"var(--mg-text)", fontFamily:"'Inter', sans-serif", fontSize:15, outline:"none", boxSizing:"border-box" };
   const lab = { display:"block", fontSize:12, fontWeight:600, color:"var(--mg-text-2)", marginBottom:6 };
@@ -302,18 +328,36 @@ function ModalFicha({ dia, entrega, sesion, onClose, onGuardada }) {
   useEffect(() => () => { for (const x of colaActual.current) URL.revokeObjectURL(x.url); }, []);
   const muyGrande = f => esVideo(f) && f.size > MAX_MB_ARCHIVO * 1024 * 1024;
 
-  function cerrar() { if (!ocupado) onClose(); }
+  function cerrar() { if (ocupado) return false; onClose(); }
 
-  async function guardar() {
+  function abrirFirma() {
+    if (!form.fecha) { avisar("Poné la fecha.", { tipo: "error" }); return; }
+    if (!form.trabajo.trim()) { avisar("Cargá el trabajo realizado antes de hacer firmar.", { tipo: "error" }); return; }
+    setFirmando(true);
+  }
+
+  // Con datosFirma ({ nombre, cargo, imagenData }) guarda la ficha ya firmada; sin eso, solo la guarda
+  async function guardar(datosFirma = null) {
     if (!form.fecha) { avisar("Poné la fecha.", { tipo: "error" }); return; }
     const datos = { fecha: form.fecha, colocadores: form.colocadores.trim(), hora_llegada: form.hora_llegada || null, hora_salida: form.hora_salida || null, trabajo: form.trabajo.trim(), pendientes: form.pendientes.trim() };
-    let fila = guardada;
+    let fila = guardada, imagen = null;
     try {
+      if (datosFirma) {
+        setEstado("Guardando la firma...");
+        imagen = await subirArchivoColocacion(new File([b64ToBlob(datosFirma.imagenData, "image/png")], "firma.png", { type: "image/png" }), entrega.id);
+        datos.firma = { nombre: datosFirma.nombre, cargo: datosFirma.cargo, fecha: new Date().toISOString(), tomada_por: sesion.nombre || "", imagen: { url: imagen.url, path: imagen.path } };
+      }
       setEstado("Guardando...");
-      if (fila) [fila] = await updateColocacionDia(fila.id, datos);
+      if (firmada) { /* los datos ya se firmaron: solo se reintentan los archivos */ }
+      else if (fila) [fila] = await updateColocacionDia(fila.id, datos);
       else [fila] = await insertColocacionDia({ ...datos, obra_id: entrega.id, archivos: [], creado_por: sesion.nombre });
+      if (!fila) throw new Error("la ficha ya no existe o no tenés permiso para cambiarla.");
       setGuardada(fila);
-    } catch (e) { setEstado(""); avisar(`No se pudo guardar la ficha: ${e.message}`, { tipo: "error" }); return; }
+    } catch (e) {
+      if (imagen) deleteFileAvance(imagen.path).catch(() => {});
+      setEstado(""); avisar(`No se pudo guardar la ficha: ${e.message}`, { tipo: "error" }); return;
+    }
+    setFirmando(false);
 
     if (cola.length) {
       const { subidos, fallas } = await subirVarios(cola.map(x => x.f), entrega.id, setEstado);
@@ -328,12 +372,12 @@ function ModalFicha({ dia, entrega, sesion, onClose, onGuardada }) {
       }
     }
     setEstado("");
-    avisar(dia ? "Ficha actualizada." : "Ficha guardada.", { tipo: "ok" });
+    avisar(datosFirma ? "Ficha firmada en conformidad." : dia ? "Ficha actualizada." : "Ficha guardada.", { tipo: "ok" });
     onGuardada();
     onClose();
   }
 
-  return (
+  return (<>
     <div onClick={e => e.target === e.currentTarget && cerrar()} className="modal-fondo" style={{ position:"fixed", inset:0, background:"rgba(15,23,42,0.6)", backdropFilter:"blur(4px)", zIndex:500, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
       <CerrarConAtras onClose={cerrar} />
       <div className="modal-caja" style={{ background:"var(--mg-surface)", borderRadius:14, width:"100%", maxWidth:560, maxHeight:"92vh", overflowY:"auto", boxShadow:"0 24px 60px rgba(15,23,42,0.2)" }}>
@@ -345,6 +389,7 @@ function ModalFicha({ dia, entrega, sesion, onClose, onGuardada }) {
           <button onClick={cerrar} disabled={ocupado} aria-label="Cerrar" style={{ ...btn, width:36, height:36, padding:0 }}><Icono n="cerrar" /></button>
         </div>
         <div style={{ padding:20 }}>
+          <fieldset disabled={firmada} style={{ border:"none", padding:0, margin:0, minWidth:0 }}>
           <div className="grid-form" style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:10, marginBottom:14 }}>
             <div><label style={lab}>Fecha</label><input type="date" value={form.fecha} onChange={e => set("fecha", e.target.value)} style={si} /></div>
             <div><label style={lab}>Llegada</label><input type="time" value={form.hora_llegada} onChange={e => set("hora_llegada", e.target.value)} style={si} /></div>
@@ -363,6 +408,7 @@ function ModalFicha({ dia, entrega, sesion, onClose, onGuardada }) {
             <textarea value={form.pendientes} onChange={e => set("pendientes", e.target.value)} rows={3} placeholder="Lo que quedó por hacer, lo que falta o salió mal..." style={{ ...si, resize:"vertical" }} />
           </div>
           {hayDictado && <div style={{ fontSize:11, color:"var(--mg-text-4)", margin:"-8px 0 16px" }}>Con «Dictar» hablás y se escribe solo. Después, «Ordenar con IA» corrige lo que entendió mal y lo deja prolijo.</div>}
+          </fieldset>
 
           <label style={lab}>Fotos y videos</label>
           <SelectorArchivos onArchivos={agregar} />
@@ -382,14 +428,30 @@ function ModalFicha({ dia, entrega, sesion, onClose, onGuardada }) {
           )}
           <div style={{ fontSize:11, color:"var(--mg-text-4)", marginTop:8 }}>Los videos pueden pesar hasta {MAX_MB_ARCHIVO} MB (más o menos 30 a 60 segundos). Con wifi suben más rápido.</div>
 
+          <div style={{ marginTop:20, paddingTop:16, borderTop:"1px solid var(--mg-line)" }}>
+            <label style={lab}>Conformidad</label>
+            {firmada ? <Conformidad firma={guardada.firma} /> : <>
+              <button onClick={abrirFirma} disabled={ocupado} style={{ ...btn, width:"100%", padding:12, border:"1px solid var(--mg-accent-line)", background:"var(--mg-accent-soft)", color:"var(--mg-accent-strong)" }}><Icono n="editar" /> Firma y aclaración</button>
+              <div style={{ fontSize:11, color:"var(--mg-text-4)", marginTop:6 }}>Opcional. Al firmar, la ficha se guarda y ya no se puede cambiar (sí sumar fotos y videos). Si todavía no hay quien firme, guardala y hacela firmar después desde «Editar / firmar».</div>
+            </>}
+          </div>
+
           <div style={{ display:"flex", gap:10, marginTop:20 }}>
             <button onClick={cerrar} disabled={ocupado} style={{ ...btn, flex:1, padding:12 }}>Cancelar</button>
-            <button onClick={guardar} disabled={ocupado} style={{ ...btn, flex:2, padding:12, border:"none", background: ocupado ? "var(--mg-text-4)" : "var(--mg-text)", color:"var(--mg-on-ink)", cursor: ocupado ? "wait" : "pointer" }}>
+            <button onClick={() => guardar()} disabled={ocupado} style={{ ...btn, flex:2, padding:12, border:"none", background: ocupado ? "var(--mg-text-4)" : "var(--mg-text)", color:"var(--mg-on-ink)", cursor: ocupado ? "wait" : "pointer" }}>
               {estado || (cola.length ? `Guardar y subir ${cola.length} archivo${cola.length === 1 ? "" : "s"}` : "Guardar")}
             </button>
           </div>
         </div>
       </div>
     </div>
-  );
+    {firmando && <ModalFirma titulo={entrega.nombre} etiqueta={`Conformidad de colocación · ${formatDate(form.fecha)}`} cargos={CARGOS_COLOCACION} conEmail={false} textoBoton="Firmar conformidad"
+      declaracion={<>
+        <b>Recibo conforme los trabajos de colocación de este día:</b>
+        <div style={{ whiteSpace:"pre-line", marginTop:6 }}>{form.trabajo.trim()}</div>
+        {form.pendientes.trim() && <div style={{ marginTop:10, color:"var(--mg-warn-strong)" }}><b>Pendientes, faltantes o problemas:</b><div style={{ whiteSpace:"pre-line" }}>{form.pendientes.trim()}</div></div>}
+      </>}
+      nota="Al firmar, la ficha queda cerrada y no se puede cambiar. Es una firma electrónica de conformidad, no una firma digital con certificado."
+      ocupado={ocupado} paso={estado} onClose={() => setFirmando(false)} onFirmar={guardar} />}
+  </>);
 }
