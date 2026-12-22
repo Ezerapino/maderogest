@@ -115,8 +115,10 @@ function Aplicacion() {
   const isAdmin = sesion?.rol === "admin";
   const isFinanzas = sesion?.rol === "finanzas";
   const isArquitecto = sesion?.rol === "arquitecto";
-  const canSeeAvanceProduccion = !isArquitecto && !isFinanzas;
-  const canSeeAvanceObra = !isFinanzas;
+  // Finanzas ve Producción y Avance de Obra solo para mirar (sin escáner ni edición)
+  const canSeeAvanceProduccion = !isArquitecto;
+  const canSeeAvanceObra = true;
+  const canUsarEscaner = !isArquitecto && !isFinanzas;
   const canSeeMateriales = !isArquitecto && !isFinanzas;
   const canSeeMantenimiento = puedeVerMantenimiento(sesion?.rol);
   const canSeeHistorial = sesion?.email?.toLowerCase() === EMAIL_HISTORIAL;
@@ -204,7 +206,7 @@ function Aplicacion() {
       </main>
 
       {/* Pistola de códigos de barras: registra la estación y abre la obra en Producción */}
-      {canSeeAvanceProduccion && <EscanerTaller sesion={sesion} onAbrir={id => { setAbrirProduccion({ id, vez: Date.now() }); setActiveTab("avance"); }} />}
+      {canUsarEscaner && <EscanerTaller sesion={sesion} onAbrir={id => { setAbrirProduccion({ id, vez: Date.now() }); setActiveTab("avance"); }} />}
 
       {/* MODALES GLOBALES */}
       {showUsuarios && isAdmin && <GestionUsuarios onClose={() => setShowUsuarios(false)} />}

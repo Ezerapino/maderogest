@@ -51,6 +51,7 @@ export function AvanceModule({ sesion, entregas = [], proyectos = [], riesgos = 
 
   const isAdmin = sesion.rol === "admin";
   const canManageStations = isAdmin || sesion.rol === "operario";
+  const soloLectura = sesion.rol === "finanzas"; // mira el avance, no toca estaciones ni aclaraciones
 
   useEffect(() => {
     (async () => {
@@ -534,8 +535,8 @@ export function AvanceModule({ sesion, entregas = [], proyectos = [], riesgos = 
                 if (s.start_date && s.end_date) { const d = Math.max(0, Math.floor((new Date(s.end_date)-new Date(s.start_date))/86400000)); days = `${d} días en esta etapa`; }
                 else if (s.start_date) { const d = Math.max(0, Math.floor((new Date()-new Date(s.start_date))/86400000)); days = `${d} días transcurridos`; }
                 return (
-                  <div key={i} onClick={() => { setEditingStation(i); setShowStationModal(true); }}
-                    style={{ background:"var(--mg-surface)", border:`1.5px solid ${c.border}`, borderRadius:12, padding:"16px", cursor:"pointer", transition:"all 0.18s", position:"relative" }}>
+                  <div key={i} onClick={soloLectura ? undefined : () => { setEditingStation(i); setShowStationModal(true); }}
+                    style={{ background:"var(--mg-surface)", border:`1.5px solid ${c.border}`, borderRadius:12, padding:"16px", cursor: soloLectura ? "default" : "pointer", transition:"all 0.18s", position:"relative" }}>
                     <div style={{ position:"absolute", right:14, top:10, fontFamily:"'Sora', sans-serif", fontSize:28, fontWeight:800, color:"var(--mg-line)" }}>{i+1}</div>
                     {canManageStations && (
                       <button onClick={(e) => { e.stopPropagation(); deleteStation(i); }} title="Eliminar estación"
@@ -608,7 +609,7 @@ export function AvanceModule({ sesion, entregas = [], proyectos = [], riesgos = 
         {/* CLARIFICATIONS — admin can edit/delete */}
         {section === "clarifications" && (
           <div>
-            <div style={{ display:"flex", justifyContent:"flex-end", marginBottom:14 }}>
+            <div style={{ display: soloLectura ? "none" : "flex", justifyContent:"flex-end", marginBottom:14 }}>
               <button onClick={() => { setEditingClarif(null); setShowClarifModal(true); }} style={{ padding:"8px 18px", background:"var(--mg-text)", border:"none", borderRadius:8, color:"var(--mg-on-ink)", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:"'Inter', sans-serif" }}>+ Nueva aclaración</button>
             </div>
             {(obra.clarifications||[]).length === 0 ? <div style={{ background:"var(--mg-surface)", border:"1px solid var(--mg-line)", borderRadius:12, padding:30, textAlign:"center", color:"var(--mg-text-4)" }}>Sin aclaraciones</div>
