@@ -3,7 +3,7 @@
 //   DELETE /api/usuarios?id=ID  (id de la tabla usuarios)
 import { adminClient, getCaller, httpError, readJson, sendError } from "./_lib.js";
 
-const ROLES = ["admin", "operario", "finanzas", "arquitecto"];
+const ROLES = ["admin", "operario", "finanzas", "arquitecto", "colocador"];
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 

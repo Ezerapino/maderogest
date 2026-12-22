@@ -7,6 +7,7 @@ import { deleteDiaAvanceById, modificarFila, deleteFileAvance, deleteObraAvanceB
 import { formatDate } from "../lib/formato.js";
 import { generarPDFDiaAvance } from "../lib/pdf.js";
 import { CerrarConAtras } from "../lib/atras.js";
+import { EtiquetaConDictado } from "../components/Dictado.jsx";
 import { Icono } from "../components/Icono.jsx";
 import { InformeFinal } from "./InformeFinal.jsx";
 import { FichasTecnicas } from "./FichasTecnicas.jsx";
@@ -480,7 +481,7 @@ export function ModalDiaAvance({ dia, onClose, onSave }) {
             <input type="text" style={si} value={form.operarios} onChange={e => setForm(f=>({...f, operarios:e.target.value}))} placeholder="Ej: Juan Pérez, Carlos García" />
           </div>
           <div style={{ marginBottom:24 }}>
-            <label style={{ display:"block", fontSize:12, fontWeight:600, color:"var(--mg-text-2)", marginBottom:6 }}>Detalle del trabajo</label>
+            <EtiquetaConDictado texto="Detalle del trabajo" campo="detalle" valor={form.detalle} onCambio={v => setForm(f => ({ ...f, detalle: v }))} />
             <textarea style={{ ...si, height:100, resize:"vertical" }} value={form.detalle} onChange={e => setForm(f=>({...f, detalle:e.target.value}))} placeholder="Descripción de los trabajos realizados ese día..." />
           </div>
           <div style={{ display:"flex", gap:10 }}>

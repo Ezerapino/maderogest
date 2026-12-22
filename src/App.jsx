@@ -14,6 +14,7 @@ import { RUTAS_PESTANAS, navegar, useRuta } from "./lib/rutas.js";
 import { ObrasAceptadasModule } from "./modulos/Aceptadas.jsx";
 import { GestionUsuarios } from "./modulos/Administracion.jsx";
 import { AvanceObraModule } from "./modulos/AvanceObra.jsx";
+import { ColocacionModule } from "./modulos/Colocacion.jsx";
 import { EntregasModule } from "./modulos/Entregas.jsx";
 import { HistorialModule } from "./modulos/Historial.jsx";
 import { MantenimientoModule } from "./modulos/Mantenimiento.jsx";
@@ -33,13 +34,14 @@ function Aplicacion() {
   const ruta = useRuta();
   const [showUsuarios, setShowUsuarios] = useState(false);
   const [abrirProduccion, setAbrirProduccion] = useState(null);   // obra a abrir en Producción (pistola del taller)
+  const esColocador = useRef(false);   // el colocador solo usa la pestaña Colocación
 
   async function recargarObras() {
     try {
       let [ob, pr] = await Promise.all([getObras(), getProyectos()]);
       ob = ob || []; pr = pr || [];
-      // Entregas sin obra (por ejemplo, cargadas antes de este cambio): se les crea su obra
-      const sueltas = ob.filter(o => !o.proyecto_id || !pr.some(p => p.id === o.proyecto_id));
+      // Entregas sin obra (por ejemplo, cargadas antes de este cambio): se les crea su obra (el colocador no puede)
+      const sueltas = esColocador.current ? [] : ob.filter(o => !o.proyecto_id || !pr.some(p => p.id === o.proyecto_id));
       if (sueltas.length) {
         for (const o of sueltas) {
           const p = { id: uid(), nombre: o.nombre, lugar: o.lugar || "", creado_por: o.creado_por || null, creado_en: o.creado_en || new Date().toISOString(), archivada: !!o.archivada };
@@ -56,7 +58,7 @@ function Aplicacion() {
     (async () => {
       try {
         const s = await getSesion();
-        if (s) { setSesion(s); await recargarObras(); }
+        if (s) { esColocador.current = s.rol === "colocador"; setSesion(s); await recargarObras(); }
       } catch (e) { console.error("Error iniciando la sesión:", e); }
       setCargando(false);
     })();
@@ -69,7 +71,7 @@ function Aplicacion() {
   // se ponen al día sus reservas (al marcarla entregada, lo reservado se descuenta del stock)
   const firmaEntregas = useRef(null);
   useEffect(() => {
-    if (!sesion || (!obras.length && firmaEntregas.current === null)) return;   // la primera carga solo toma la referencia
+    if (!sesion || sesion.rol === "colocador" || (!obras.length && firmaEntregas.current === null)) return;   // la primera carga solo toma la referencia
     const firma = obras.map(o => `${o.id}:${o.estado}:${o.archivada ? 1 : 0}:${o.nombre}`).sort().join("|");
     if (firmaEntregas.current !== null && firmaEntregas.current !== firma) sincronizarPanol();
     firmaEntregas.current = firma;
@@ -80,7 +82,7 @@ function Aplicacion() {
   const [tandas, setTandas] = useState([]);     // tandas de producción de las obras nuevas (muebles asignados a cada entrega)
   // Al entrar y al cambiar de pestaña: contador de alertas de materiales y entregas en riesgo
   useEffect(() => {
-    if (!sesion) return;
+    if (!sesion || sesion.rol === "colocador") return;
     let vigente = true;
     const { activas, archivadas } = vinculoEntregas(obras);
     Promise.all([getMateriales(), getProduccionResumen()]).then(([ls, prod]) => {
@@ -109,29 +111,33 @@ function Aplicacion() {
     return () => window.removeEventListener("mantenimiento-actualizado", alCambiar);
   }, []);
 
-  function handleLogin(u) { setSesion(u); recargarObras(); }
+  function handleLogin(u) { esColocador.current = u.rol === "colocador"; setSesion(u); recargarObras(); }
   async function handleLogout() { await cerrarSesion(); setSesion(null); setObras([]); setProyectos([]); }
 
   const isAdmin = sesion?.rol === "admin";
   const isFinanzas = sesion?.rol === "finanzas";
   const isArquitecto = sesion?.rol === "arquitecto";
+  const isColocador = sesion?.rol === "colocador";
   // Finanzas ve Producción y Avance de Obra solo para mirar (sin escáner ni edición)
-  const canSeeAvanceProduccion = !isArquitecto;
-  const canSeeAvanceObra = true;
-  const canUsarEscaner = !isArquitecto && !isFinanzas;
-  const canSeeMateriales = !isArquitecto && !isFinanzas;
+  // El colocador ve solo Colocación; los demás roles también la ven (cargan fichas el admin y los colocadores)
+  const canSeeAvanceProduccion = !isArquitecto && !isColocador;
+  const canSeeAvanceObra = !isColocador;
+  const canUsarEscaner = !isArquitecto && !isFinanzas && !isColocador;
+  const canSeeMateriales = !isArquitecto && !isFinanzas && !isColocador;
   const canSeeMantenimiento = puedeVerMantenimiento(sesion?.rol);
+  const canSeeColocacion = true;
   const canSeeHistorial = sesion?.email?.toLowerCase() === EMAIL_HISTORIAL;
 
   // La pestaña sale de la dirección; si el rol no la puede ver (o la dirección es "/"), va a su pantalla de inicio
-  const puedeVer = { entregas: true, aceptadas: true, avance: canSeeAvanceProduccion, avance_obra: canSeeAvanceObra, materiales: canSeeMateriales, mantenimiento: canSeeMantenimiento, historial: canSeeHistorial };
-  const activeTab = ruta.pestana && puedeVer[ruta.pestana] ? ruta.pestana : "entregas";
+  const puedeVer = { entregas: !isColocador, aceptadas: !isColocador, avance: canSeeAvanceProduccion, avance_obra: canSeeAvanceObra, materiales: canSeeMateriales, mantenimiento: canSeeMantenimiento, colocacion: canSeeColocacion, historial: canSeeHistorial };
+  const inicio = isColocador ? "colocacion" : "entregas";
+  const activeTab = ruta.pestana && puedeVer[ruta.pestana] && !(isColocador && ruta.fichaId) ? ruta.pestana : inicio;
   const setActiveTab = t => navegar(`/${RUTAS_PESTANAS[t]}`);
   useEffect(() => {
     if (!sesion) return;
-    if (!ruta.fichaId && ruta.pestana !== activeTab) navegar(`/${RUTAS_PESTANAS[activeTab]}`, { reemplazar: true });
-    if (!ruta.fichaId) document.title = activeTab === "entregas" ? "MaderoGest" : `${{ aceptadas: "Obras Aceptadas", avance: "Producción", avance_obra: "Avance de Obra", materiales: "Materiales", mantenimiento: "Mantenimiento planta", historial: "Historial" }[activeTab]} · MaderoGest`;
-  }, [sesion, ruta, activeTab]);
+    if ((!ruta.fichaId || isColocador) && ruta.pestana !== activeTab) navegar(`/${RUTAS_PESTANAS[activeTab]}`, { reemplazar: true });
+    if (!ruta.fichaId) document.title = activeTab === "entregas" ? "MaderoGest" : `${{ aceptadas: "Obras Aceptadas", avance: "Producción", avance_obra: "Avance de Obra", materiales: "Materiales", mantenimiento: "Mantenimiento planta", colocacion: "Colocación", historial: "Historial" }[activeTab]} · MaderoGest`;
+  }, [sesion, ruta, activeTab, isColocador]);
 
   if (cargando) return (
     <div style={{ minHeight:"100vh", background:"var(--mg-bg)", display:"flex", alignItems:"center", justifyContent:"center", flexDirection:"column", gap:12 }}>
@@ -150,13 +156,15 @@ function Aplicacion() {
           <img src={LOGO_AIXA} alt="Obras Grupo Aixa S.A." style={{ height:38, borderRadius:4 }} />
 
           {/* TABS (en el celular pasan a una barra fija abajo, ver index.css) */}
-          <nav className="app-tabs" style={{ display:"flex", gap:2, background:"var(--mg-surface-3)", borderRadius:10, padding:3 }}>
+          {/* El colocador tiene una sola pantalla: sin pestañas */}
+          <nav className="app-tabs" hidden={isColocador} style={{ display: isColocador ? "none" : "flex", gap:2, background:"var(--mg-surface-3)", borderRadius:10, padding:3 }}>
             {[
-              { id:"entregas",    icono:"camion", nombre:"Entregas",             corto:"Entregas",   ver:true, color:"var(--aixa-celeste)" },
-              { id:"aceptadas",   icono:"carpeta", nombre:"Obras Aceptadas",      corto:"Aceptadas",  ver:true, color:"var(--mg-text-4)" },
+              { id:"entregas",    icono:"camion", nombre:"Entregas",             corto:"Entregas",   ver:!isColocador, color:"var(--aixa-celeste)" },
+              { id:"aceptadas",   icono:"carpeta", nombre:"Obras Aceptadas",      corto:"Aceptadas",  ver:!isColocador, color:"var(--mg-text-4)" },
               { id:"avance",      icono:"fabrica", nombre:"Avance de Producción", corto:"Producción", ver:canSeeAvanceProduccion, color:"var(--aixa-naranja)" },
               { id:"avance_obra", icono:"casa", nombre:"Avance de Obra",       corto:"Obra",       ver:canSeeAvanceObra, color:"var(--mg-accent-strong)" },
               { id:"materiales",  icono:"madera", nombre:"Materiales",           corto:"Materiales", ver:canSeeMateriales, color:"var(--aixa-verde)", alertas:matAlertCount, alertaTitulo:`${matAlertCount} obra(s) con entrega próxima y materiales faltantes` },
+              { id:"colocacion",  icono:"martillo", nombre:"Colocación",         corto:"Colocación", ver:canSeeColocacion && !isColocador, color:"var(--mg-violeta)" },
               { id:"mantenimiento", icono:"llave", nombre:"Mantenimiento planta", corto:"Planta", ver:canSeeMantenimiento, color:"var(--mg-warn-strong)", alertas:mantAlertCount, alertaTitulo:`${mantAlertCount} tarea(s) de mantenimiento con más de ${DIAS_ALERTA_MANTENIMIENTO} días sin hacer` },
             ].filter(t => t.ver).map(t => {
               const activa = activeTab === t.id;
@@ -202,6 +210,7 @@ function Aplicacion() {
         {activeTab === "avance_obra" && canSeeAvanceObra && <AvanceObraModule sesion={sesion} entregas={obras} />}
         {activeTab === "materiales" && canSeeMateriales && <MaterialesModule sesion={sesion} entregas={obras} proyectos={proyectos} tandas={tandas} />}
         {activeTab === "mantenimiento" && canSeeMantenimiento && <MantenimientoModule sesion={sesion} />}
+        {activeTab === "colocacion" && canSeeColocacion && <ColocacionModule sesion={sesion} entregas={obras} proyectos={proyectos} />}
         {activeTab === "historial" && canSeeHistorial && <HistorialModule />}
       </main>
 

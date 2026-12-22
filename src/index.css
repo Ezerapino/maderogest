@@ -58,6 +58,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.5; cursor: po
 @keyframes fadeUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
 @keyframes slideIn { from { opacity:0; transform:translateX(-8px); } to { opacity:1; transform:translateX(0); } }
 @keyframes subirHoja { from { transform:translateY(24px); opacity:.6; } to { transform:translateY(0); opacity:1; } }
+@keyframes pulso { 0%, 100% { opacity:1; } 50% { opacity:.25; } }
 
 /* Foco visible al moverse con el teclado (sin marcar el clic del mouse) */
 button:focus-visible, a:focus-visible, [role="button"]:focus-visible { outline: 2px solid var(--mg-accent); outline-offset: 2px; }

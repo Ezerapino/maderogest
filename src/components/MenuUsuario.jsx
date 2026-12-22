@@ -8,6 +8,7 @@ const ROLES = {
   admin:      { etiqueta: "ADMIN",      fondo: "var(--mg-text)",    color: "var(--mg-on-ink)", chip: ["var(--mg-accent-strong)", "var(--mg-accent-soft)", "var(--mg-accent-line)"] },
   finanzas:   { etiqueta: "FINANZAS",   fondo: "var(--mg-violeta)", color: "var(--mg-on-ink)", chip: ["var(--mg-violeta)", "var(--mg-violeta-soft)", "var(--mg-violeta-line)"] },
   arquitecto: { etiqueta: "ARQUITECTO", fondo: "var(--mg-warn)",    color: "var(--mg-on-ink)", chip: ["var(--mg-warn-strong)", "var(--mg-warn-soft)", "var(--mg-warn-line)"] },
+  colocador:  { etiqueta: "COLOCADOR",  fondo: "var(--mg-violeta)", color: "var(--mg-on-ink)", chip: ["var(--mg-violeta)", "var(--mg-violeta-soft)", "var(--mg-violeta-line)"] },
 };
 
 // Íconos del selector de tema (sol, luna, pantalla)

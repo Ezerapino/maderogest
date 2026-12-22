@@ -9,7 +9,7 @@ import { Icono } from "../components/Icono.jsx";
 export function GestionUsuarios({ onClose }) {
   const [usuarios, setUsuarios] = useState([]);
   const [form, setForm] = useState({ nombre:"", email:"", password:"", rol:"operario" });
-  const ROL_META = { admin: { label:"ADMIN", color:"var(--mg-text)", bg:"var(--mg-accent-soft)", border:"var(--mg-accent-soft)" }, operario: { label:"OPERARIO", color:"var(--mg-ok)", bg:"var(--mg-ok-soft)", border:"var(--mg-ok-line)" }, finanzas: { label:"FINANZAS", color:"var(--mg-violeta)", bg:"var(--mg-violeta-soft)", border:"var(--mg-violeta-line)" }, arquitecto: { label:"ARQUITECTO", color:"var(--mg-warn)", bg:"var(--mg-warn-soft)", border:"var(--mg-warn-line)" } };
+  const ROL_META = { admin: { label:"ADMIN", color:"var(--mg-text)", bg:"var(--mg-accent-soft)", border:"var(--mg-accent-soft)" }, operario: { label:"OPERARIO", color:"var(--mg-ok)", bg:"var(--mg-ok-soft)", border:"var(--mg-ok-line)" }, finanzas: { label:"FINANZAS", color:"var(--mg-violeta)", bg:"var(--mg-violeta-soft)", border:"var(--mg-violeta-line)" }, arquitecto: { label:"ARQUITECTO", color:"var(--mg-warn)", bg:"var(--mg-warn-soft)", border:"var(--mg-warn-line)" }, colocador: { label:"COLOCADOR", color:"var(--mg-violeta)", bg:"var(--mg-violeta-soft)", border:"var(--mg-violeta-line)" } };
   const [msg, setMsg] = useState(null);   // { ok, texto }
   const [guardando, setGuardando] = useState(false);
   useEffect(() => { getUsuarios().then(u => u && setUsuarios(u)).catch(() => {}); }, []);
@@ -76,6 +76,7 @@ export function GestionUsuarios({ onClose }) {
                 <option value="admin">Admin</option>
                 <option value="finanzas">Finanzas</option>
                 <option value="arquitecto">Arquitecto</option>
+                <option value="colocador">Colocador (solo Colocación)</option>
               </select>
             </div>
             {msg && <div style={{ display:"flex", alignItems:"center", gap:8, padding:"9px 13px", borderRadius:8, background: msg.ok ? "var(--mg-ok-soft)" : "var(--mg-bad-soft)", border:`1px solid ${msg.ok ? "var(--mg-ok-line)" : "var(--mg-bad-line)"}`, color: msg.ok ? "var(--mg-ok)" : "var(--mg-bad)", fontSize:13, marginBottom:12 }}><Icono n={msg.ok ? "checkCirculo" : "alerta"} />{msg.texto}</div>}

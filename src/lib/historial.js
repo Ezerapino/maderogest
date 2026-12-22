@@ -9,8 +9,10 @@ export const TABLAS_HISTORIAL = {
   proyectos: "Obras", obras: "Entregas", avance_obras: "Producción", materiales: "Materiales", cobros: "Cobros",
   obras_avance: "Avance de obra", avance_dias: "Avance de obra (día)", informes_finales: "Informe final de obra",
   obras_aceptadas: "Obras aceptadas", agregados: "Agregados", usuarios: "Usuarios", mantenimiento: "Mantenimiento planta",
+  colocacion_dias: "Colocación (ficha del día)",
 };
 const CAMPOS_HISTORIAL = {
+  colocadores: "Colocadores", hora_llegada: "Llegada", hora_salida: "Salida", trabajo: "Trabajo realizado", pendientes: "Pendientes",
   nombre: "Nombre", lugar: "Dirección", direccion: "Dirección", fecha: "Fecha", fecha_inicio: "Fecha de inicio", estado: "Estado",
   muebles: "Muebles", notas: "Notas", etiqueta: "Etiqueta", archivada: "Archivada", archivada_en: "Archivada el",
   stations: "Estación", clarifications: "Aclaración", items: "Material", adicionales: "Adicional", archivos: "Archivo",

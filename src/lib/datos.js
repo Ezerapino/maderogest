@@ -231,6 +231,9 @@ export async function eliminarEntregaDefinitiva(id) {
     await deleteObraAvanceById(a.id);
   }
   await eliminarListasMateriales(id);
+  // Fichas de colocación de la entrega, con sus fotos y videos
+  for (const d of (await sbFetch(`colocacion_dias?obra_id=eq.${encodeURIComponent(id)}&select=archivos`).catch(() => [])) || []) await borrarArchivos(d.archivos);
+  await sbFetch(`colocacion_dias?obra_id=eq.${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
   await sbFetch(`cobros?obra_id=eq.${id}`, { method: "DELETE" });
   await sbFetch(`avance_obras?obra_id=eq.${id}`, { method: "DELETE" });
   await sbFetch(`agregados?obra_id=eq.${id}`, { method: "DELETE" });
@@ -451,6 +454,36 @@ export async function deleteFileAvance(filePath) {
   });
 }
 
+// ─── COLOCACIÓN (fichas diarias de los colocadores, por entrega) ──────────────
+export async function getColocacionResumen() { return sbFetch("colocacion_dias?select=obra_id,fecha"); }
+export async function getColocacionDias(entregaId) { return sbFetch(`colocacion_dias?obra_id=eq.${encodeURIComponent(entregaId)}&order=fecha.desc,created_at.desc`); }
+export async function insertColocacionDia(dia) { return sbFetch("colocacion_dias", { method: "POST", body: JSON.stringify(dia) }); }
+export async function updateColocacionDia(id, data) { return sbFetch(`colocacion_dias?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ ...data, editado_en: new Date().toISOString() }) }); }
+export async function deleteColocacionDia(dia) {
+  await borrarArchivos(dia.archivos);
+  await sbFetch(`colocacion_dias?id=eq.${dia.id}`, { method: "DELETE" });
+}
+// Tope por archivo del almacenamiento de Supabase (plan gratuito: 50 MB)
+export const MAX_MB_ARCHIVO = 50;
+// Sube una foto (achicada antes) o un video a colocacion/<entrega>/ mostrando el avance (0 a 1)
+export async function subirArchivoColocacion(original, entregaId, onAvance = () => {}) {
+  const file = await comprimirImagen(original);
+  if (file.size > MAX_MB_ARCHIVO * 1024 * 1024) throw new Error(`pesa ${Math.round(file.size / 1048576)} MB y el máximo es ${MAX_MB_ARCHIVO} MB. Grabá un video más corto o en menor calidad.`);
+  const path = `colocacion/${entregaId}/${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${extArchivo(file.name) || (file.type.startsWith("video/") ? "mp4" : "jpg")}`;
+  await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${SUPABASE_URL}/storage/v1/object/${AVANCE_BUCKET}/${path}`);
+    xhr.setRequestHeader("Authorization", authHeader());
+    xhr.setRequestHeader("apikey", SUPABASE_KEY);
+    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+    xhr.upload.onprogress = e => { if (e.lengthComputable) onAvance(e.loaded / e.total); };
+    xhr.onload = () => xhr.status < 300 ? resolve() : reject(new Error(mensajeDeError(xhr.responseText, xhr.status)));
+    xhr.onerror = () => reject(new Error("se cortó la conexión. Probá de nuevo con mejor señal."));
+    xhr.send(file);
+  });
+  return { url: `${SUPABASE_URL}/storage/v1/object/public/${AVANCE_BUCKET}/${path}`, path, name: file.name, type: file.type, size: file.size };
+}
+
 export async function imgToBase64(url) {
   try {
     const res = await fetch(url);
@@ -498,6 +531,8 @@ export async function perfilDeSesion(session) {
   // Respaldo por si la fila todavía no tiene auth_id
   return { id: u.app_metadata?.usuario_id || u.id, nombre: u.user_metadata?.nombre || u.email, email: u.email, rol: u.app_metadata?.rol || "operario" };
 }
+// Id de Supabase Auth del usuario logueado (el que la base guarda como autor de lo que carga)
+export async function authUid() { const { data } = await supabase.auth.getSession(); return data.session?.user?.id || null; }
 export async function getSesion() {
   const { data } = await supabase.auth.getSession();
   return perfilDeSesion(data.session);

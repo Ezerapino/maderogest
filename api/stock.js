@@ -9,7 +9,7 @@ import { conciliar, decidir, leerPanol, stockClient, stockConfigurado } from "./
 
 export default async function handler(req, res) {
   try {
-    await getCaller(req);
+    await getCaller(req, ["admin", "operario", "finanzas", "arquitecto"]);   // todos menos el colocador
     if (!stockConfigurado()) return res.status(200).json({ configurado: false });
     const st = stockClient();
 
